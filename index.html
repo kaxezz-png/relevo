@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Relevo · Bitácora de conserjería</title>
+<meta name="description" content="Libro de novedades digital para conserjería y personal del condominio.">
+<meta name="theme-color" content="#06222e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Relevo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#fff,#0b3343);--line:light-dark(#b9dbe6,#1d4a5c);--pk:#ff2e7e;--yl:light-dark(#a86f00,#ffc23d);--mut:light-dark(#3d5a66,#9cc3d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.1;margin:0}
+h2{font-size:22px;margin:22px 0 10px}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px}
+textarea{min-height:80px;resize:vertical}
+:focus-visible{outline:3px solid var(--pk);outline-offset:2px}
+button{min-height:44px;padding:10px 16px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.pk{background:var(--pk);color:#fff}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:12px}
+label input,label select,label textarea{margin-top:4px;font-weight:400}
+small,.mut{color:var(--mut);font-size:13px}
+.card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+#login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:32px;padding:32px max(5vw,16px);max-width:1100px;margin:auto}
+#login h1{font-size:clamp(34px,6vw,52px);margin-bottom:12px}
+#login svg{width:100%;height:auto;max-height:46vh}
+.demo{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.demo button{min-height:40px;padding:8px 12px;font-size:14px}
+@media(max-width:720px){#login{grid-template-columns:minmax(0,1fr);gap:8px;padding-top:20px}#login svg{max-height:30vh}}
+
+
+#app{display:none;min-height:100vh}
+header{background:var(--ink);color:var(--bg);padding:14px max(5vw,16px) 0}
+header .top{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1000px;margin:auto}
+header h1{font-size:20px}
+header button{background:transparent;color:var(--bg);border:1.5px solid currentColor;min-height:40px;padding:6px 12px;font-size:14px}
+#who{font-size:13px;opacity:.85}
+.tabs{display:flex;gap:4px;overflow-x:auto;max-width:1000px;margin:12px auto 0;scrollbar-width:none}
+.tabs button{flex:none;background:transparent;color:var(--bg);border-radius:10px 10px 0 0;opacity:.75;font-size:15px;padding:10px 14px}
+.tabs button[aria-current=true]{background:var(--bg);color:var(--ink);opacity:1}
+#strip{display:none;max-width:1000px;margin:12px auto 0;padding:10px 14px;border-radius:12px;background:var(--pk);color:#fff;font-weight:600;cursor:pointer;border:0;width:calc(100% - 2*max(5vw,16px))}
+main{max-width:1000px;margin:auto;padding:4px max(5vw,16px) 60px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.item{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.item>div{flex:1 1 220px}
+.plate{font-family:"Space Grotesk",sans-serif;font-size:24px;font-weight:700;letter-spacing:.04em}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;background:var(--line)}
+.badge.r{background:var(--pk);color:#fff}
+.badge.y{background:var(--yl);color:var(--card)}
+.al{border-left:6px solid var(--yl)}
+.al.r{border-left-color:var(--pk)}
+.warn{padding:10px 12px;border-radius:10px;margin:-4px 0 12px;font-size:14px;font-weight:600}
+.warn.r{background:var(--pk);color:#fff}
+.warn.y{background:var(--yl);color:var(--card)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.big div{background:var(--card);border-radius:14px;padding:14px}
+.big b{display:block;font:700 34px/1 "Space Grotesk",sans-serif}
+.big .hot b{color:var(--pk)}
+.chk label{display:flex;gap:10px;align-items:center;font-weight:400;font-size:16px;margin:0;padding:8px 0;border-bottom:1px solid var(--line)}
+.chk input{width:22px;height:22px;min-height:0;flex:none}
+.ret{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ret input{flex:1 1 150px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+html[data-big] body,html[data-big] input,html[data-big] select,html[data-big] textarea,html[data-big] button{font-size:19px}
+html[data-big] h2{font-size:26px}html[data-big] small,html[data-big] .mut{font-size:16px}html[data-big] label{font-size:17px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tiles button{min-height:104px;text-align:left;background:var(--card);color:var(--ink);border:2px solid var(--line);font-size:19px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;padding:14px}
+.tiles button small{font-weight:400}
+.tiles button span{hyphens:auto;overflow-wrap:break-word}
+header .btns button{flex:none}
+.tiles button.hot{border-color:var(--pk)}
+.cnt{display:inline-block;background:var(--pk);color:#fff;border-radius:99px;padding:0 8px;font-size:13px;margin-left:6px;line-height:1.6}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns button{flex:1 1 130px}
+button.ok{background:#0a7d4f;color:#fff}
+.badge.g{background:#0a7d4f;color:#fff}
+.msg{white-space:pre-wrap;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;z-index:9;max-width:90vw}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+
+.busy main,.busy form{opacity:.6;pointer-events:none}
+#inst{margin-top:12px}
+#inst p{margin:0 0 8px}
+.users td button{min-height:38px;padding:6px 10px;font-size:14px}
+details.pwd summary{cursor:pointer;font-size:14px;color:var(--mut);padding:6px 0}
+.sug{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-weight:400}
+.sug>small{flex-basis:100%}
+.sug button{background:var(--card);color:var(--ink);border:1.5px solid var(--pk);min-height:44px;padding:8px 12px;font-weight:700;font-size:16px}
+.sug button small{font-weight:400;color:var(--mut);font-size:13px}
+.load{padding:40px 0;text-align:center;color:var(--mut)}
+
+header{padding-top:max(14px,env(safe-area-inset-top))}
+header .top{flex-wrap:wrap}header .top>div:first-child{flex:1 1 200px}header .btns{flex-wrap:nowrap}header .btns button{min-height:38px;padding:6px 10px}
+main{padding-bottom:max(60px,env(safe-area-inset-bottom))}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section id="login">
+  <div>
+    <svg viewBox="0 0 400 300" role="img" aria-label="Libro de novedades convertido en app">
+      <ellipse cx="200" cy="272" rx="170" ry="14" fill="var(--line)"/>
+      <path d="M30 70 Q115 50 196 74 V262 Q115 240 30 258Z" fill="var(--card)" stroke="var(--ink)" stroke-width="4"/>
+      <path d="M204 74 Q285 50 370 70 V258 Q285 240 204 262Z" fill="var(--card)" stroke="var(--ink)" stroke-width="4"/>
+      <g stroke="var(--line)" stroke-width="5" stroke-linecap="round" fill="none">
+        <path d="M58 104 Q115 92 172 108M58 132 Q115 120 172 136M58 160 Q115 148 150 160M58 188 Q115 176 172 192M58 216 Q100 206 130 214"/>
+      </g>
+      <rect x="232" y="88" width="112" height="150" rx="16" fill="var(--ink)"/>
+      <rect x="242" y="102" width="92" height="122" rx="8" fill="var(--bg)"/>
+      <rect x="250" y="112" width="76" height="20" rx="5" fill="var(--pk)"/>
+      <rect x="250" y="140" width="76" height="12" rx="4" fill="var(--line)"/>
+      <rect x="250" y="160" width="58" height="12" rx="4" fill="var(--line)"/>
+      <rect x="250" y="180" width="70" height="12" rx="4" fill="var(--line)"/>
+      <circle cx="318" cy="208" r="10" fill="var(--pk)"/>
+      <path d="M313 208l4 4 7-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M268 50 l8 -16 l8 16z" fill="var(--pk)"/>
+      <text x="276" y="47" font-size="11" text-anchor="middle" fill="#fff" font-weight="700">!</text>
+    </svg>
+  </div>
+  <div>
+    <h1>Relevo</h1>
+    <p class="mut" id="condo">El libro de novedades, en el celular.</p>
+    <form id="lf" class="card">
+      <label>Usuario<input id="l-user" name="user" autocomplete="username" autocapitalize="none" required></label>
+      <label>Clave<input id="l-pass" name="pass" type="password" autocomplete="current-password" required></label>
+      <div id="l-err" class="mut" role="alert"></div>
+      <button class="pk" style="width:100%">Entrar</button>
+    </form>
+    <small>¿Olvidaste tu clave? Pídele al administrador que te asigne una nueva.</small>
+    <div id="inst-login"></div>
+  </div>
+</section>
+
+<div id="app">
+  <header>
+    <div class="top">
+      <div><h1>Relevo</h1><div id="who"></div></div>
+      <div class="btns" style="flex:none"><button type="button" data-a="refresh">Actualizar</button><button type="button" data-a="big" id="bigb">Letra grande</button><button type="button" data-a="logout">Salir</button></div>
+    </div>
+    <button type="button" id="strip" data-a="tab"></button>
+    <nav class="tabs" id="tabs"></nav>
+  </header>
+  <main id="main"><p class="load">Cargando…</p></main>
+</div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,552 @@
+// =====================================================================
+//  BITÁCORA DE CONSERJERÍA · Lógica de la app
+//  Datos compartidos en Supabase. Cada pantalla se arma desde el objeto S.
+// =====================================================================
+(() => {
+"use strict";
+const CFG = window.BITACORA_CONFIG || {};
+const DOMINIO = "@bitacora.example.com";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const H = 3600e3, D = 24 * H, now = () => Date.now();
+const p2 = (n) => String(n).padStart(2, "0");
+const ymd = (t) => { const d = new Date(t); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+const hm = (t) => new Date(t).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
+const dt = (t) => new Date(t).toLocaleDateString("es-CL", { day: "numeric", month: "short" }) + " " + hm(t);
+const fmtH = (h) => h < 1 ? Math.round(h * 60) + " min" : Math.floor(h) + " h " + Math.round((h % 1) * 60) + " min";
+const ms = (t) => (t ? Date.parse(t) : null);
+const iso = (t) => new Date(t).toISOString();
+const dateMs = (s) => { const [y, m, d] = s.split("-"); return +new Date(+y, m - 1, +d); };
+const fdate = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" });
+
+const ROLES = { admin: "Administrador", jefatura: "Jefatura", guardia: "Conserje / guardia", personal: "Personal" };
+const TABS = {
+  guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"]],
+  personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"]],
+  jefatura: [["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["inf", "Informe diario"], ["per", "Reportes del personal"]],
+  admin: [["usr", "Usuarios"], ["reg", "Reglas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"]]
+};
+const DESC = { turno: "Recibir o entregar el turno", est: "Anotar autos de visita", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados" };
+const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
+const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
+const EMPRESAS = ["Chilexpress", "Starken", "Correos de Chile", "Mercado Libre", "Blue Express", "Otra"];
+const TIPOS_NOV = ["Ruido molesto", "Daño o desperfecto", "Seguridad", "Mantención", "Emergencia", "Proveedor o visita", "Llegada o salida", "Otro"];
+
+// ---------- Conexión ----------
+const listo = CFG.url && !CFG.url.includes("TU-PROYECTO") && CFG.key && !CFG.key.includes("PEGA-AQUI");
+const sb = listo ? window.supabase.createClient(CFG.url, CFG.key) : null;
+
+let S = null, cur = null, tab = null, idate = null, DAY = null, big = false, busy = false;
+const pend = {}, urls = {};
+let instalar = null;
+
+const isBoss = (u) => u.role === "jefatura" || u.role === "admin";
+const me = () => S && S.users.find((u) => u.id === cur);
+const nm = (id) => (S.users.find((u) => u.id === id) || {}).name || "—";
+const toLabel = (t) => ({ todos: "Todos", guardia: "Conserjes y guardias", personal: "Personal de áreas", jefatura: "Jefatura" })[t] || nm(t);
+const recipients = (a) => S.users.filter((x) => x.activo && x.id !== a.from && (a.to === "todos" || a.to === x.role || a.to === x.id || (a.to === "jefatura" && isBoss(x))));
+const canSee = (a, u) => isBoss(u) || a.from === u.id || recipients(a).some((x) => x.id === u.id);
+const unread = (u) => S.avisos.filter((a) => a.from !== u.id && recipients(a).some((x) => x.id === u.id) && !a.reads[u.id]);
+const pendPerm = () => S.permisos.filter((p) => p.estado === "pendiente");
+
+function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); }
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+
+// ---------- Traducción de filas de la base de datos al formato de la app ----------
+const mShift = (r) => ({ id: r.id, start: ms(r.ts), recibe: r.recibe, entrega: r.entrega, guards: r.guardias || "", equipos: r.equipos || "", obs: r.obs || "" });
+const mPark = (r) => ({ id: r.id, plate: r.patente, spot: r.lugar, depto: r.depto, in: ms(r.entrada), out: ms(r.salida), by: nm(r.por) });
+const mPkg = (r) => ({ id: r.id, depto: r.depto, empresa: r.empresa || "", loc: r.ubicacion || "", obs: r.obs || "", in: ms(r.llegada), out: ms(r.retiro), who: r.retira || "", by: nm(r.por) });
+const mNews = (r) => ({ id: r.id, ts: ms(r.ts), type: r.tipo, depto: r.depto || "", desc: r.descripcion, accion: r.accion || "", photos: r.fotos || [], open: r.abierta, by: nm(r.por) });
+const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
+const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [] });
+const mPerm = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), tipo: r.tipo, desde: r.desde, hasta: r.hasta || "", hora: r.hora || "", motivo: r.motivo, estado: r.estado, resp: r.respuesta || "", respBy: r.resp_por ? nm(r.resp_por) : "", respTs: ms(r.resp_ts) });
+
+async function load() {
+  const perfiles = await q(sb.from("perfiles").select("*").order("nombre"));
+  S = { users: perfiles.map((p) => ({ id: p.id, user: p.usuario, name: p.nombre, role: p.rol, area: p.area || "", activo: p.activo })) };
+  const yo = me();
+  if (!yo) throw new Error("Tu usuario no tiene perfil. Habla con el administrador.");
+  if (!yo.activo) throw new Error("Tu usuario está desactivado. Habla con el administrador.");
+  const config = await q(sb.from("config").select("*").eq("id", 1).single());
+  Object.assign(S, { rules: config.reglas, areas: config.areas, spots: config.estacionamientos, residentPlates: config.patentes_residentes || [] });
+  const cons = yo.role !== "personal";
+  const hace = (d) => `"${iso(now() - d * D)}"`;
+  const pd = Math.max(S.rules.plateDays || 30, 7);
+  const nada = Promise.resolve([]);
+  const [tu, es, en, no, re, rp, av, le, pe] = await Promise.all([
+    cons ? q(sb.from("turnos").select("*").gte("ts", iso(now() - 14 * D)).order("ts")) : nada,
+    cons ? q(sb.from("estacionamientos").select("*").or(`salida.is.null,entrada.gte.${hace(pd)}`).order("entrada")) : nada,
+    cons ? q(sb.from("encomiendas").select("*").or(`retiro.is.null,llegada.gte.${hace(14)}`)) : nada,
+    cons ? q(sb.from("novedades").select("*").or(`abierta.eq.true,ts.gte.${hace(14)}`)) : nada,
+    cons ? q(sb.from("recados").select("*").or(`entregado.eq.false,ts.gte.${hace(14)}`)) : nada,
+    q(sb.from("reportes").select("*").gte("ts", iso(now() - 30 * D))),
+    q(sb.from("avisos").select("*").gte("ts", iso(now() - 60 * D))),
+    q(sb.from("lecturas").select("*").gte("ts", iso(now() - 60 * D))),
+    q(sb.from("permisos").select("*").gte("ts", iso(now() - 90 * D)))
+  ]);
+  const reads = {};
+  le.forEach((l) => ((reads[l.aviso] = reads[l.aviso] || {})[l.usuario] = ms(l.ts)));
+  Object.assign(S, {
+    shifts: tu.map(mShift), parking: es.map(mPark), packages: en.map(mPkg), news: no.map(mNews), recados: re.map(mRec),
+    reports: rp.map(mRep), permisos: pe.map(mPerm),
+    avisos: av.map((r) => ({ id: r.id, ts: ms(r.ts), from: r.de, fromName: nm(r.de), to: r.para, title: r.titulo, body: r.cuerpo, important: r.importante, reads: reads[r.id] || {} }))
+  });
+  DAY = null;
+}
+
+async function loadDay(d) {
+  const a = iso(dateMs(d)), b = iso(dateMs(d) + D);
+  const rng = (t, c) => q(sb.from(t).select("*").gte(c, a).lt(c, b));
+  const [tu, es, e1, e2, no, re, rp, p1, p2_] = await Promise.all([
+    rng("turnos", "ts"), rng("estacionamientos", "entrada"), rng("encomiendas", "llegada"), rng("encomiendas", "retiro"),
+    rng("novedades", "ts"), rng("recados", "ts"), rng("reportes", "ts"), rng("permisos", "ts"), rng("permisos", "resp_ts")
+  ]);
+  const uniq = (l) => [...new Map(l.map((r) => [r.id, r])).values()];
+  DAY = { d, shifts: tu.map(mShift), park: es.map(mPark).sort((x, y) => x.in - y.in), pkgs: uniq([...e1, ...e2]).map(mPkg), news: no.map(mNews).sort((x, y) => x.ts - y.ts), rec: re.map(mRec), reps: rp.map(mRep), perm: uniq([...p1, ...p2_]).map(mPerm) };
+}
+
+// ---------- Alertas automáticas ----------
+function alerts() {
+  const a = [], n = now(), r = S.rules;
+  S.packages.filter((p) => !p.out).forEach((p) => {
+    const d = Math.floor((n - p.in) / D);
+    if (d >= r.pkgWarn) { const red = d >= r.pkgMax; a.push({ lv: red ? "r" : "y", cat: "Encomienda", t: `Depto ${p.depto}: paquete de ${p.empresa} lleva ${d} días en ${p.loc}`, s: red ? `Supera el máximo de ${r.pkgMax} días. Avisar a administración y al residente.` : "Recordar al residente que lo retire." }); }
+  });
+  S.parking.filter((v) => !v.out).forEach((v) => {
+    const h = (n - v.in) / H;
+    if (h >= r.visitHours) a.push({ lv: "r", cat: "Estacionamiento", t: `${v.plate} lleva ${fmtH(h)} en ${v.spot} (visita al ${v.depto})`, s: `El máximo permitido es ${r.visitHours} h.` });
+    if (S.residentPlates.includes(v.plate)) a.push({ lv: "r", cat: "Estacionamiento", t: `${v.plate} es de un residente y está en el estacionamiento de visitas ${v.spot}`, s: "Los residentes no pueden usar estacionamientos de visita." });
+  });
+  const since = n - r.plateDays * D, c = {};
+  S.parking.filter((v) => v.in >= since).forEach((v) => (c[v.plate] = (c[v.plate] || 0) + 1));
+  Object.entries(c).forEach(([p, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Estacionamiento", t: `${p} usó estacionamientos de visita ${k} veces en ${r.plateDays} días`, s: "Posible uso como estacionamiento propio. Revisar con administración." }); });
+  S.news.filter((x) => x.open).forEach((x) => a.push({ lv: "y", cat: "Novedad abierta", t: `${x.type}${x.depto ? " · depto " + x.depto : ""}: ${x.desc}`, s: `Registrada el ${dt(x.ts)}. Sigue pendiente.` }));
+  S.recados.filter((x) => !x.done && n - x.ts > D).forEach((x) => a.push({ lv: "y", cat: "Recado", t: `Recado para ${x.para} sin entregar hace más de un día`, s: x.desc }));
+  return a.sort((x, y) => (x.lv === "r" ? 0 : 1) - (y.lv === "r" ? 0 : 1));
+}
+function plateCheck(p) {
+  p = p.toUpperCase().replace(/[^A-Z0-9]/g, ""); if (p.length < 4) return "";
+  const r = S.rules, out = [];
+  if (S.residentPlates.includes(p)) out.push(["r", "Esta patente es de un residente: no puede usar estacionamiento de visitas."]);
+  if (S.parking.some((v) => !v.out && v.plate === p)) out.push(["r", "Esta patente ya figura dentro del estacionamiento."]);
+  const k = S.parking.filter((v) => v.plate === p && v.in >= now() - r.plateDays * D).length;
+  if (k + 1 >= r.plateRepeat) out.push(["y", `Con este ingreso suma ${k + 1} usos en ${r.plateDays} días (límite ${r.plateRepeat}). Quedará como alerta.`]);
+  return out.map(([l, t]) => `<div class="warn ${l}">${esc(t)}</div>`).join("");
+}
+
+// ---------- Sugerencias al escribir (patente, depto, recados, quién retira) ----------
+function sugList(id) {
+  const up = (s) => String(s || "").trim().toUpperCase(), cnt = (arr) => { const m = {}; arr.forEach((k) => { if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).map(([v, n]) => ({ v, n })); };
+  if (id === "e-pat") {
+    const m = {};
+    S.parking.forEach((v) => { const k = up(v.plate), o = (m[k] = m[k] || { n: 0, last: 0, depto: "" }); o.n++; if (v.in > o.last) { o.last = v.in; o.depto = v.depto; } });
+    return Object.entries(m).map(([v, o]) => ({ v, n: o.n, info: "depto " + o.depto, fill: { "e-dep": o.depto } }));
+  }
+  if (id === "e-dep" || id === "p-dep" || id === "n-dep") return cnt([...S.parking.map((v) => v.depto), ...S.packages.map((p) => p.depto), ...S.news.map((x) => x.depto)].map(up));
+  if (id === "r-para") return cnt(S.recados.map((x) => String(x.para || "").trim()));
+  if (id.startsWith("w-")) { const p = S.packages.find((p) => "w-" + p.id === id); return p ? cnt(S.packages.filter((q) => up(q.depto) === up(p.depto)).map((q) => String(q.who || "").trim())) : []; }
+  return null;
+}
+function suggest(t) {
+  const l = t.id && sugList(t.id); if (!l) return;
+  let box = document.getElementById(t.id + "-sug");
+  if (!box) { box = document.createElement("div"); box.className = "sug"; box.id = t.id + "-sug"; t.after(box); }
+  const v = t.value.trim().toUpperCase(), U = (o) => o.v.toUpperCase();
+  const r = v || t.id.startsWith("w-") ? l.filter((o) => U(o).includes(v) && U(o) !== v).sort((a, b) => (U(b).startsWith(v) - U(a).startsWith(v)) || b.n - a.n).slice(0, 5) : [];
+  box.innerHTML = r.length ? "<small>¿Es alguno de estos? Toca para rellenar:</small>" + r.map((o) => `<button type="button" data-a="sug" data-f="${t.id}" data-v="${esc(o.v)}" data-fill="${esc(JSON.stringify(o.fill || {}))}">${esc(o.v)} <small>${o.info ? esc(o.info) + " · " : ""}${o.n} ${o.n > 1 ? "veces" : "vez"}</small></button>`).join("") : "";
+}
+function pickSug(b) {
+  const f = document.getElementById(b.dataset.f); if (!f) return;
+  f.value = b.dataset.v;
+  Object.entries(JSON.parse(b.dataset.fill || "{}")).forEach(([k, v]) => { const e = document.getElementById(k); if (e && !e.value) e.value = v; });
+  const box = document.getElementById(f.id + "-sug"); if (box) box.innerHTML = "";
+  if (f.id === "e-pat") $("#e-warn").innerHTML = plateCheck(f.value);
+}
+function onFocus(e) { const t = e.target; if (t.id && sugList(t.id)) { t.setAttribute("autocomplete", "off"); if (t.id.startsWith("w-")) suggest(t); } }
+
+// ---------- Fotos ----------
+const photoField = (id) => `<label>Fotos<input type="file" id="${id}" accept="image/*" capture="environment" multiple data-ph="${id}"></label><div class="thumbs" id="${id}-prev"></div>`;
+const thumbs = (a) => (a && a.length ? `<div class="thumbs">${a.map((p) => `<img data-path="${esc(p)}" alt="Foto adjunta">`).join("")}</div>` : "");
+function compress(file) {
+  return new Promise((res) => {
+    const im = new Image(), u = URL.createObjectURL(file);
+    im.onload = () => {
+      const m = 1000, k = Math.min(1, m / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      c.toBlob((b) => res(b ? { blob: b, url: URL.createObjectURL(b) } : null), "image/jpeg", 0.6);
+    };
+    im.onerror = () => res(null); im.src = u;
+  });
+}
+async function upload(k) {
+  const out = [];
+  for (const f of pend[k] || []) {
+    const path = `${cur}/${crypto.randomUUID()}.jpg`;
+    await q(sb.storage.from("fotos").upload(path, f.blob, { contentType: "image/jpeg" }));
+    out.push(path);
+  }
+  pend[k] = [];
+  return out;
+}
+async function fillPhotos() {
+  const imgs = [...document.querySelectorAll("img[data-path]")], falta = [...new Set(imgs.map((i) => i.dataset.path).filter((p) => !urls[p]))];
+  if (falta.length) {
+    try { const r = await q(sb.storage.from("fotos").createSignedUrls(falta, 3600)); r.forEach((x) => x.signedUrl && (urls[x.path] = x.signedUrl)); } catch (e) {}
+  }
+  imgs.forEach((i) => { if (urls[i.dataset.path]) i.src = urls[i.dataset.path]; });
+}
+
+// ---------- Instalación ----------
+const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+function instHTML() {
+  if (instalada()) return "";
+  if (instalar) return `<div class="card" id="inst"><p><b>Instala la app en tu celular</b> para abrirla con un toque, como cualquier otra app.</p><button type="button" class="pk" data-a="install" style="width:100%">Instalar app</button></div>`;
+  if (esIOS) return `<div class="card" id="inst"><p><b>Para instalarla en iPhone:</b> abre esta página en Safari, toca el botón Compartir (el cuadrado con la flecha hacia arriba) y elige <b>"Agregar a inicio"</b>.</p></div>`;
+  return `<div class="card" id="inst"><p><b>Para instalarla en Android:</b> abre esta página en Chrome, toca los tres puntos de arriba y elige <b>"Instalar app"</b> o <b>"Agregar a la pantalla principal"</b>.</p></div>`;
+}
+
+// ---------- Tarjetas reutilizables ----------
+function avisoCard(a) {
+  const u = me(), rc = recipients(a), isTo = rc.some((x) => x.id === u.id), read = a.reads[u.id], nr = rc.filter((x) => a.reads[x.id]).length;
+  return `<div class="card ${a.important ? "al r" : ""}">${a.important ? '<span class="badge r">Importante</span> ' : ""}<small>De ${esc(a.fromName)} para ${esc(toLabel(a.to))} · ${dt(a.ts)}</small>
+  <h3 style="margin:8px 0 0">${esc(a.title)}</h3><p class="msg">${esc(a.body)}</p>
+  ${(a.from === u.id || isBoss(u)) && rc.length ? `<small>Leído por ${nr} de ${rc.length}: ${rc.map((x) => (a.reads[x.id] ? "✔ " : "○ ") + esc(x.name)).join(" · ")}</small>` : ""}
+  ${isTo && !read ? `<button type="button" class="pk" style="width:100%;margin-top:10px" data-a="aread" data-id="${a.id}">Entendido, ya lo leí</button>` : ""}
+  ${isTo && read ? `<small>✔ Leíste este mensaje el ${dt(read)}</small>` : ""}</div>`;
+}
+function permCard(p, act) {
+  const [c, l] = ST[p.estado], ant = Math.floor((dateMs(p.desde) - p.ts) / D) + 1;
+  return `<div class="card"><span class="badge ${c}">${l}</span> <b>${esc(p.tipo)}</b>
+  <p style="margin:6px 0"><b>${esc(p.name)}</b> · ${fdate(p.desde)}${p.hasta && p.hasta !== p.desde ? " al " + fdate(p.hasta) : ""}${p.hora ? " · " + esc(p.hora) : ""}</p>
+  <p class="msg">${esc(p.motivo)}</p>
+  <small>Pedido el ${dt(p.ts)} · ${ant < 2 ? '<b style="color:var(--pk)">Con poca anticipación</b>' : ant + " días de anticipación"}</small>
+  ${p.estado !== "pendiente" ? `<p style="margin:8px 0 0"><small>${l} por ${esc(p.respBy)} el ${dt(p.respTs)}${p.resp ? " · Comentario: " + esc(p.resp) : ""}</small></p>` : ""}
+  ${act ? `<label style="margin-top:12px">Comentario para ${esc(p.name.split(" ")[0])} (opcional)<input id="pc-${p.id}"></label><div class="btns"><button type="button" class="ok" data-a="papr" data-id="${p.id}">Aprobar</button><button type="button" class="ghost" data-a="prech" data-id="${p.id}">Rechazar</button></div>` : ""}</div>`;
+}
+const repCard = (r) => `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.area)} <small>${dt(r.ts)}</small><div class="chk">${r.tasks.map(([t, d]) => `<label>${d ? "✔" : "✗"} ${esc(t)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}${thumbs(r.photos)}</div>`;
+
+// ---------- Pantallas ----------
+const V = {
+inicio() {
+  const u = me(), un = unread(u), tb = TABS[u.role].filter((t) => t[0] !== "inicio"), al = u.role === "guardia" ? alerts().length : 0, pp = S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
+  const cnt = { avisos: un.length, al, perm: pp };
+  return `<h2>Hola, ${esc(u.name.split(" ")[0])}</h2><p class="mut" style="margin-top:-4px">¿Qué necesitas hacer? Toca un botón.</p>
+  ${un.map(avisoCard).join("")}
+  <div class="tiles">${tb.map(([k, l]) => `<button type="button" class="${cnt[k] ? "hot" : ""}" data-a="tab" data-t="${k}"><span>${l}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</span><small>${DESC[k]}</small></button>`).join("")}</div>${instHTML()}`;
+},
+avisos() {
+  const u = me(), boss = isBoss(u), l = S.avisos.filter((a) => canSee(a, u)).sort((a, b) => b.ts - a.ts);
+  const form = `<h2>${boss ? "Enviar aviso o mensaje" : "Escribir a jefatura"}</h2><form id="f-av" class="card">
+  ${boss ? `<div class="row"><label>Para<select id="a-to" name="to"><option value="todos">Todos</option><option value="guardia">Conserjes y guardias</option><option value="personal">Personal de áreas</option>${S.users.filter((x) => x.activo && !isBoss(x)).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></label>
+  <label>Título<input id="a-tit" name="title" required></label></div>` : ""}
+  <label>Mensaje<textarea id="a-body" name="body" required></textarea></label>
+  ${boss ? '<div class="chk"><label><input type="checkbox" id="a-imp" name="important"> Marcar como importante</label></div><br>' : ""}
+  <button class="pk" style="width:100%">Enviar</button></form>`;
+  const list = `<h2>Mensajes</h2>${l.map(avisoCard).join("") || '<p class="mut">No hay mensajes.</p>'}`;
+  return boss ? form + list : list + form;
+},
+perm() {
+  const u = me();
+  if (isBoss(u)) {
+    const pen = pendPerm().sort((a, b) => a.ts - b.ts), done = S.permisos.filter((p) => p.estado !== "pendiente").sort((a, b) => b.respTs - a.respTs);
+    return `<h2>Solicitudes por responder (${pen.length})</h2>${pen.map((p) => permCard(p, true)).join("") || '<p class="mut">No hay solicitudes pendientes.</p>'}
+    <h2>Ya respondidas</h2>${done.map((p) => permCard(p)).join("") || '<p class="mut">Ninguna todavía.</p>'}`;
+  }
+  const mine = S.permisos.filter((p) => p.userId === u.id).sort((a, b) => b.ts - a.ts);
+  return `<h2>Pedir un permiso</h2><form id="f-perm" class="card">
+  <label>¿Qué necesitas?<select id="pm-tipo" name="tipo">${PTIPOS.map((t) => `<option>${t}</option>`).join("")}</select></label>
+  <div class="row"><label>Desde el día<input type="date" id="pm-desde" name="desde" required value="${ymd(now() + D)}"></label>
+  <label>Hasta el día (si es más de uno)<input type="date" id="pm-hasta" name="hasta"></label></div>
+  <label>Horario (si es por horas)<input id="pm-hora" name="hora" placeholder="Por ejemplo: salir a las 05:00"></label>
+  <label>Motivo<textarea id="pm-mot" name="motivo" required></textarea></label>
+  <button class="pk" style="width:100%">Enviar solicitud a jefatura</button></form>
+  <h2>Mis solicitudes</h2>${mine.map((p) => permCard(p)).join("") || '<p class="mut">Aún no has pedido permisos.</p>'}`;
+},
+turno() {
+  const s = S.shifts[S.shifts.length - 1], u = me();
+  return `<h2>Turno actual</h2>${s ? `<div class="card"><b>Recibió:</b> ${esc(s.recibe)} · <b>Entregó:</b> ${esc(s.entrega)}<br><b>Guardias:</b> ${esc(s.guards)}<br><b>Equipos:</b> ${esc(s.equipos)}${s.obs ? `<br><b>Obs.:</b> ${esc(s.obs)}` : ""}<br><small>Desde ${dt(s.start)}</small></div>` : '<p class="mut">Aún no hay turnos registrados.</p>'}
+  <h2>Registrar relevo de turno</h2>
+  <form id="f-turno" class="card"><div class="row">
+  <label>Quién recibe<input id="t-rec" name="recibe" required value="${esc(u.name)}"></label>
+  <label>Quién entrega<input id="t-ent" name="entrega" required></label></div>
+  <label>Guardias en el turno<input id="t-gua" name="guards" value="${esc(u.name)}"></label>
+  <label>Estado de equipos<input id="t-eq" name="equipos" placeholder="Radios, llaves, cámaras, linternas"></label>
+  <label>Observaciones al recibir<textarea id="t-obs" name="obs"></textarea></label>
+  <button class="pk">Guardar relevo</button></form>
+  <h2>Turnos anteriores</h2>${S.shifts.slice(0, -1).reverse().slice(0, 5).map((s) => `<div class="card"><b>${dt(s.start)}</b> · ${esc(s.recibe)} recibió de ${esc(s.entrega)}<br><small>${esc(s.equipos)}</small></div>`).join("") || '<p class="mut">Sin turnos anteriores.</p>'}`;
+},
+est() {
+  const n = now(), open = S.parking.filter((v) => !v.out), hist = S.parking.filter((v) => v.out && v.in > n - 7 * D).sort((a, b) => b.in - a.in);
+  return `<h2>Registrar ingreso a estacionamiento de visitas</h2>
+  <form id="f-est" class="card">
+  <label>Patente<input id="e-pat" name="plate" required autocapitalize="characters" placeholder="ABCD12" maxlength="8"></label>
+  <div id="e-warn"></div>
+  <div class="row"><label>Estacionamiento<select id="e-spot" name="spot">${S.spots.map((s) => `<option>${esc(s)}</option>`).join("")}</select></label>
+  <label>Visita al depto<input id="e-dep" name="depto" required inputmode="numeric"></label></div>
+  <button class="pk">Registrar ingreso</button></form>
+  <h2>Ahora en el estacionamiento (${open.length})</h2>
+  ${open.map((v) => { const h = (n - v.in) / H, over = h >= S.rules.visitHours, res = S.residentPlates.includes(v.plate); return `<div class="card item"><div><span class="plate">${esc(v.plate)}</span> <span class="badge ${over || res ? "r" : ""}">${esc(v.spot)} · ${fmtH(h)}</span>${res ? ' <span class="badge r">Residente</span>' : ""}<br><small>Visita al ${esc(v.depto)} · entró ${dt(v.in)} · registró ${esc(v.by)}</small></div><button type="button" class="ghost" data-a="vout" data-id="${v.id}">Marcar salida</button></div>`; }).join("") || '<p class="mut">No hay vehículos de visita.</p>'}
+  <h2>Últimos 7 días</h2>
+  <table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Entrada</th><th>Salida</th></tr></thead><tbody>${hist.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${dt(v.in)}</td><td>${dt(v.out)}</td></tr>`).join("")}</tbody></table>`;
+},
+paq() {
+  const n = now(), pen = S.packages.filter((p) => !p.out).sort((a, b) => a.in - b.in), ret = S.packages.filter((p) => p.out).sort((a, b) => b.out - a.out).slice(0, 8), r = S.rules;
+  return `<h2>Recibir encomienda</h2>
+  <form id="f-paq" class="card"><div class="row">
+  <label>Depto<input id="p-dep" name="depto" required inputmode="numeric"></label>
+  <label>Empresa<select id="p-emp" name="empresa">${EMPRESAS.map((e) => `<option>${e}</option>`).join("")}</select></label>
+  <label>Ubicación<select id="p-loc" name="loc"><option>Bodega bicicletero</option><option>Conserjería</option></select></label></div>
+  <label>Observación<input id="p-obs" name="obs" placeholder="Caja grande, sobre, refrigerado…"></label>
+  <button class="pk">Registrar encomienda</button></form>
+  <h2>Pendientes de retiro (${pen.length})</h2>
+  ${pen.map((p) => { const d = Math.floor((n - p.in) / D), lv = d >= r.pkgMax ? "r" : d >= r.pkgWarn ? "y" : ""; return `<div class="card"><div class="item"><div><b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} <span class="badge ${lv}">${d === 0 ? "Hoy" : d === 1 ? "1 día" : d + " días"}</span><br><small>${esc(p.loc)} · llegó ${dt(p.in)}${p.obs ? " · " + esc(p.obs) : ""}</small></div></div>
+  <form class="ret" data-id="${p.id}"><input name="who" id="w-${p.id}" placeholder="Quién retira" required><button>Entregado</button></form></div>`; }).join("") || '<p class="mut">No hay paquetes pendientes.</p>'}
+  <h2>Entregados recientemente</h2>${ret.map((p) => `<div class="card"><b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)}<br><small>Retiró ${esc(p.who)} el ${dt(p.out)}</small></div>`).join("") || '<p class="mut">Sin entregas.</p>'}`;
+},
+nov() {
+  const l = [...S.news].sort((a, b) => b.ts - a.ts).slice(0, 30);
+  return `<h2>Anotar novedad</h2>
+  <form id="f-nov" class="card"><div class="row">
+  <label>Tipo<select id="n-type" name="type">${TIPOS_NOV.map((e) => `<option>${e}</option>`).join("")}</select></label>
+  <label>Depto (si aplica)<input id="n-dep" name="depto"></label></div>
+  <label>Qué pasó<textarea id="n-desc" name="desc" required></textarea></label>
+  <label>Qué se hizo<input id="n-acc" name="accion"></label>
+  ${photoField("n-foto")}
+  <div class="chk"><label><input type="checkbox" id="n-open" name="open"> Dejar abierta para el siguiente turno</label></div><br>
+  <button class="pk">Guardar novedad</button></form>
+  <h2>Últimas novedades</h2>
+  ${l.map((x) => `<div class="card ${x.open ? "al" : ""}"><div class="item"><div><b>${esc(x.type)}</b>${x.depto ? " · depto " + esc(x.depto) : ""} ${x.open ? '<span class="badge y">Abierta</span>' : ""}<br>${esc(x.desc)}${x.accion ? `<br><small>Acción: ${esc(x.accion)}</small>` : ""}<br><small>${dt(x.ts)} · ${esc(x.by)}</small>${thumbs(x.photos)}</div>${x.open ? `<button type="button" class="ghost" data-a="nclose" data-id="${x.id}">Cerrar</button>` : ""}</div></div>`).join("") || '<p class="mut">Sin novedades.</p>'}`;
+},
+rec() {
+  const l = [...S.recados].sort((a, b) => a.done - b.done || b.ts - a.ts);
+  return `<h2>Nuevo recado</h2>
+  <form id="f-rec" class="card"><label>Para (persona o depto)<input id="r-para" name="para" required></label>
+  <label>Recado<textarea id="r-desc" name="desc" required></textarea></label><button class="pk">Guardar recado</button></form>
+  <h2>Recados</h2>${l.map((x) => `<div class="card item"><div><b>${esc(x.para)}</b> ${x.done ? '<span class="badge">Entregado</span>' : '<span class="badge y">Pendiente</span>'}<br>${esc(x.desc)}<br><small>${dt(x.ts)} · ${esc(x.by)}</small></div>${x.done ? "" : `<button type="button" class="ghost" data-a="rdone" data-id="${x.id}">Entregado</button>`}</div>`).join("") || '<p class="mut">Sin recados.</p>'}`;
+},
+al() {
+  const a = alerts(), r = a.filter((x) => x.lv === "r").length;
+  return `<h2>Alertas activas</h2>
+  <div class="big"><div class="hot"><b>${r}</b>Graves</div><div><b>${a.length - r}</b>Para revisar</div></div><br>
+  ${a.map((x) => `<div class="card al ${x.lv}"><small>${esc(x.cat)}</small><br><b>${esc(x.t)}</b><br><small>${esc(x.s)}</small></div>`).join("") || '<p class="mut">Todo en orden. No hay alertas.</p>'}
+  <p class="mut">Reglas actuales: paquetes ${S.rules.pkgWarn} días aviso y ${S.rules.pkgMax} días máximo · visitas hasta ${S.rules.visitHours} h · patente repetida ${S.rules.plateRepeat} veces en ${S.rules.plateDays} días.</p>`;
+},
+inf() {
+  const d = idate || ymd(now());
+  if (!DAY || DAY.d !== d) { loadDay(d).then(render).catch((e) => toast("No se pudo cargar el informe: " + e.message)); return '<p class="load">Cargando informe…</p>'; }
+  const I = DAY, pin = I.pkgs.filter((p) => p.in && ymd(p.in) === d), pout = I.pkgs.filter((p) => p.out && ymd(p.out) === d);
+  return `<h2>Informe diario de turno</h2>
+  <div class="item"><label style="flex:1 1 200px">Día<input type="date" id="i-date" value="${d}"></label><button type="button" data-a="copy" style="margin-top:8px">Copiar informe</button></div>
+  <div class="big"><div><b>${I.park.length}</b>Visitas en estacionamiento</div><div><b>${pin.length}</b>Encomiendas recibidas</div><div><b>${pout.length}</b>Encomiendas entregadas</div><div><b>${I.news.length}</b>Novedades</div><div><b>${I.reps.length}</b>Reportes del personal</div><div class="hot"><b>${alerts().length}</b>Alertas activas ahora</div></div>
+  <h2>Turnos</h2>${I.shifts.map((s) => `<div class="card"><b>${hm(s.start)}</b> · Recibió ${esc(s.recibe)}, entregó ${esc(s.entrega)}<br><small>Guardias: ${esc(s.guards)} · Equipos: ${esc(s.equipos)}${s.obs ? " · " + esc(s.obs) : ""}</small></div>`).join("") || '<p class="mut">Sin relevos este día.</p>'}
+  <h2>Novedades</h2>${I.news.map((x) => `<div class="card"><b>${hm(x.ts)} · ${esc(x.type)}</b>${x.depto ? " · depto " + esc(x.depto) : ""} ${x.open ? '<span class="badge y">Abierta</span>' : ""}<br>${esc(x.desc)}${x.accion ? `<br><small>Acción: ${esc(x.accion)}</small>` : ""}<br><small>${esc(x.by)}</small>${thumbs(x.photos)}</div>`).join("") || '<p class="mut">Sin novedades.</p>'}
+  <h2>Estacionamientos de visita</h2><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Entrada</th><th>Salida</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Sigue dentro"}</td></tr>`).join("")}</tbody></table>
+  <h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}
+  <h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}
+  <h2>Reportes del personal</h2>${I.reps.map(repCard).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}
+  <h2>Permisos</h2>${I.perm.map((p) => permCard(p)).join("") || '<p class="mut">Sin solicitudes este día.</p>'}
+  <textarea id="i-copy" hidden readonly></textarea>`;
+},
+per() { const l = [...S.reports].sort((a, b) => b.ts - a.ts); return `<h2>Reportes del personal (últimos 30 días)</h2>${l.map(repCard).join("") || '<p class="mut">Aún no hay reportes.</p>'}`; },
+rep() {
+  const u = me(), tasks = S.areas[u.area] || [], hoy = S.reports.some((r) => r.userId === u.id && ymd(r.ts) === ymd(now()));
+  return `<h2>Mi reporte de hoy · ${esc(u.area || "")}</h2>${hoy ? '<p class="mut">Ya enviaste un reporte hoy. Puedes enviar otro si hiciste más cosas.</p>' : ""}
+  <form id="f-rep" class="card"><b>Marca lo que hiciste</b><div class="chk">${tasks.map((t, i) => `<label><input type="checkbox" id="rt-${i}" name="t${i}"> ${esc(t)}</label>`).join("") || '<p class="mut">El administrador aún no carga tareas para tu área.</p>'}</div><br>
+  <label>Otras tareas<input id="r-extra" name="extra" placeholder="Algo que no esté en la lista"></label>
+  <label>Observaciones para jefatura<textarea id="r-obs" name="obs" placeholder="Qué faltó, qué materiales se necesitan, qué viste"></textarea></label>
+  ${photoField("r-foto")}
+  <button class="pk" style="width:100%">Enviar a jefatura</button></form>`;
+},
+hist() { const l = S.reports.filter((r) => r.userId === cur).sort((a, b) => b.ts - a.ts); return `<h2>Mis reportes enviados</h2>${l.map(repCard).join("") || '<p class="mut">Aún no envías reportes.</p>'}`; },
+usr() {
+  return `<h2>Usuarios</h2><table class="stack users"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th></tr></thead><tbody>${S.users.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.user)}</td><td>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}</td><td>${u.id === cur ? "<small>Tú</small>" : `${u.activo ? "Activo" : "<b>Desactivado</b>"} <button type="button" class="ghost" data-a="uact" data-id="${u.id}" data-v="${u.activo ? "" : "1"}">${u.activo ? "Desactivar" : "Activar"}</button>`}
+  ${u.id === cur ? "" : `<details class="pwd"><summary>Cambiar rol</summary><form class="rolf ret" data-id="${u.id}"><select name="role" id="ro-${u.id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === u.role ? " selected" : ""}>${v}</option>`).join("")}</select><select name="area" id="ra-${u.id}"><option value="">Área (solo personal)</option>${Object.keys(S.areas).map((a) => `<option${a === u.area ? " selected" : ""}>${esc(a)}</option>`).join("")}</select><button>Guardar</button></form></details>`}
+  <details class="pwd"><summary>Cambiar clave</summary><form class="pwdf ret" data-id="${u.id}"><input name="clave" id="pw-${u.id}" type="text" minlength="8" placeholder="Nueva clave (8 o más)" required autocomplete="off"><button>Guardar</button></form></details></td></tr>`).join("")}</tbody></table>
+  <h2>Agregar usuario</h2><form id="f-usr" class="card"><div class="row">
+  <label>Nombre y apellido<input id="u-name" name="name" required></label>
+  <label>Usuario (sin espacios)<input id="u-user" name="user" required autocapitalize="none" pattern="[a-zA-Z0-9._\\-]{3,30}"></label>
+  <label>Clave inicial (8 o más)<input id="u-pass" name="pass" type="text" minlength="8" required autocomplete="off"></label>
+  <label>Rol<select id="u-role" name="role">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
+  <label>Área (solo personal)<select id="u-area" name="area"><option value="">—</option>${Object.keys(S.areas).map((a) => `<option>${esc(a)}</option>`).join("")}</select></label></div>
+  <button class="pk">Crear usuario</button></form>
+  <p class="mut">Las claves se guardan cifradas. Desactivar a alguien le quita el acceso, pero su historial se mantiene.</p>`;
+},
+reg() {
+  const r = S.rules;
+  return `<h2>Reglas del condominio</h2><form id="f-reg" class="card"><div class="row">
+  <label>Aviso de paquete (días)<input type="number" min="1" id="g-pw" name="pkgWarn" value="${r.pkgWarn}"></label>
+  <label>Máximo de paquete (días)<input type="number" min="1" id="g-pm" name="pkgMax" value="${r.pkgMax}"></label>
+  <label>Máximo de visita (horas)<input type="number" min="1" id="g-vh" name="visitHours" value="${r.visitHours}"></label>
+  <label>Patente repetida (veces)<input type="number" min="2" id="g-pr" name="plateRepeat" value="${r.plateRepeat}"></label>
+  <label>…en cuántos días<input type="number" min="1" id="g-pd" name="plateDays" value="${r.plateDays}"></label></div>
+  <label>Estacionamientos de visita (separados por coma)<input id="g-sp" name="spots" value="${esc(S.spots.join(", "))}"></label>
+  <label>Patentes de residentes (no pueden usar visitas)<textarea id="g-rp" name="resPlates">${esc(S.residentPlates.join("\n"))}</textarea></label>
+  ${Object.keys(S.areas).map((a, i) => `<label>Tareas de ${esc(a)} (una por línea, deja vacío para quitar el área)<textarea id="g-a${i}" name="a${i}">${esc(S.areas[a].join("\n"))}</textarea></label>`).join("")}
+  <label>Agregar un área nueva<input id="g-new" name="newArea" placeholder="Por ejemplo: Piscina"></label>
+  <button class="pk">Guardar reglas</button></form>`;
+}
+};
+
+// ---------- Texto para copiar ----------
+function infText(d) {
+  const I = DAY, L = [`RELEVO · INFORME DIARIO DE TURNO · ${CFG.condominio || ""} · ${d}`, ""];
+  L.push("TURNOS"); I.shifts.forEach((s) => L.push(`- ${hm(s.start)} recibió ${s.recibe}, entregó ${s.entrega}. Equipos: ${s.equipos}. ${s.obs || ""}`));
+  L.push("", "NOVEDADES"); I.news.forEach((x) => L.push(`- ${hm(x.ts)} ${x.type}${x.depto ? " (depto " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`));
+  L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}`));
+  L.push("", "ENCOMIENDAS"); I.pkgs.forEach((p) => { if (p.in && ymd(p.in) === d) L.push(`- Recibida: depto ${p.depto}, ${p.empresa}, ${p.loc}`); if (p.out && ymd(p.out) === d) L.push(`- Entregada: depto ${p.depto}, retiró ${p.who}`); });
+  L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(`- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`));
+  L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`));
+  L.push("", "ALERTAS ACTIVAS"); alerts().forEach((a) => L.push(`- [${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`));
+  return L.join("\n");
+}
+
+// ---------- Dibujar ----------
+function chrome() {
+  const u = me(); if (!u) return;
+  const tb = TABS[u.role];
+  document.documentElement.toggleAttribute("data-big", big); $("#bigb").textContent = big ? "Letra normal" : "Letra grande";
+  $("#who").textContent = `${u.name} · ${ROLES[u.role]}${u.area ? " · " + u.area : ""}`;
+  const a = alerts(), r = a.filter((x) => x.lv === "r").length, un = unread(u).length, pp = isBoss(u) ? pendPerm().length : 0, st = $("#strip");
+  const cnt = { avisos: un, perm: pp, al: u.role === "personal" ? 0 : a.length };
+  $("#tabs").innerHTML = tb.map(([k, l]) => `<button type="button" data-a="tab" data-t="${k}" aria-current="${k === tab}">${l}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</button>`).join("");
+  const parts = [], go = [];
+  if (un) { parts.push(`${un} ${un > 1 ? "mensajes sin leer" : "mensaje sin leer"}`); go.push("avisos"); }
+  if (pp) { parts.push(`${pp} ${pp > 1 ? "permisos por responder" : "permiso por responder"}`); go.push("perm"); }
+  if (u.role !== "personal" && a.length) { parts.push(`${a.length} alertas${r ? ` (${r} graves)` : ""}`); go.push("al"); }
+  const g = go.find((k) => k !== tab);
+  if (g && tab !== "inicio") { st.style.display = "block"; st.dataset.t = g; st.textContent = parts.join(" · ") + " · Ver"; } else st.style.display = "none";
+}
+function render() {
+  const u = me();
+  if (!u) { $("#login").style.display = ""; $("#app").style.display = "none"; $("#inst-login").innerHTML = instHTML(); return; }
+  $("#login").style.display = "none"; $("#app").style.display = "block";
+  if (!TABS[u.role].some((t) => t[0] === tab)) tab = TABS[u.role][0][0];
+  chrome();
+  $("#main").innerHTML = V[tab]();
+  fillPhotos();
+}
+
+// ---------- Acciones ----------
+async function act(fn, msg) {
+  if (busy) return; busy = true; document.body.classList.add("busy");
+  try { await fn(); await load(); if (msg) toast(msg); }
+  catch (e) { toast(!navigator.onLine ? "Sin conexión a internet. Intenta de nuevo." : "No se pudo guardar: " + (e.message || e)); }
+  finally { busy = false; document.body.classList.remove("busy"); render(); }
+}
+async function fn(body) {
+  const { error } = await sb.functions.invoke("gestionar-usuarios", { body });
+  if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch (e) {} throw new Error(m); }
+}
+const fd = (f) => Object.fromEntries(new FormData(f));
+
+async function onSubmit(e) {
+  const f = e.target; e.preventDefault();
+  if (f.id === "lf") {
+    const x = fd(f), usr = x.user.trim().toLowerCase(), email = usr.includes("@") ? usr : usr + DOMINIO;
+    $("#l-err").textContent = "Entrando…";
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: x.pass });
+    if (error) { $("#l-err").textContent = navigator.onLine ? "Usuario o clave incorrectos." : "Sin conexión a internet."; return; }
+    cur = data.user.id;
+    try { await load(); f.reset(); $("#l-err").textContent = ""; tab = null; render(); }
+    catch (err) { $("#l-err").textContent = err.message; await sb.auth.signOut(); cur = null; S = null; }
+    return;
+  }
+  const u = me(); if (!u) return;
+  const x = fd(f);
+  if (f.classList.contains("rolf")) return act(() => q(sb.from("perfiles").update({ rol: x.role, area: x.role === "personal" ? (x.area || Object.keys(S.areas)[0] || null) : null }).eq("id", f.dataset.id)), "Rol actualizado");
+  if (f.classList.contains("pwdf")) return act(() => fn({ accion: "clave", id: f.dataset.id, clave: x.clave }), "Clave cambiada");
+  if (f.classList.contains("ret")) return act(() => q(sb.from("encomiendas").update({ retiro: iso(now()), retira: x.who }).eq("id", f.dataset.id)), "Encomienda entregada");
+  switch (f.id) {
+    case "f-turno": return act(() => q(sb.from("turnos").insert({ recibe: x.recibe, entrega: x.entrega, guardias: x.guards, equipos: x.equipos, obs: x.obs })), "Relevo guardado");
+    case "f-est": { const plate = x.plate.toUpperCase().replace(/[^A-Z0-9]/g, ""); return act(() => q(sb.from("estacionamientos").insert({ patente: plate, lugar: x.spot, depto: x.depto })), `Ingreso de ${plate} registrado`); }
+    case "f-paq": return act(() => q(sb.from("encomiendas").insert({ depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs })), "Encomienda registrada");
+    case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await q(sb.from("novedades").insert({ tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos })); }, "Novedad guardada");
+    case "f-rec": return act(() => q(sb.from("recados").insert({ para: x.para, descripcion: x.desc })), "Recado guardado");
+    case "f-rep": { const t = S.areas[u.area] || []; tab = "hist"; return act(async () => { const fotos = await upload("r-foto"); await q(sb.from("reportes").insert({ area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos })); }, "Reporte enviado a jefatura"); }
+    case "f-av": { const boss = isBoss(u); return act(() => q(sb.from("avisos").insert({ para: boss ? x.to : "jefatura", titulo: boss ? x.title : "Mensaje de " + u.name, cuerpo: x.body, importante: !!x.important })), "Mensaje enviado"); }
+    case "f-perm": return act(() => q(sb.from("permisos").insert({ tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo })), "Solicitud enviada. Te avisaremos cuando jefatura responda.");
+    case "f-usr": return act(() => fn({ accion: "crear", nombre: x.name, usuario: x.user, clave: x.pass, rol: x.role, area: x.area }), "Usuario creado");
+    case "f-reg": {
+      const num = (k) => Math.max(1, parseInt(x[k]) || 1), areas = {};
+      Object.keys(S.areas).forEach((a, i) => { const l = (x["a" + i] || "").split("\n").map((s) => s.trim()).filter(Boolean); if (l.length) areas[a] = l; });
+      if (x.newArea && x.newArea.trim()) areas[x.newArea.trim()] = areas[x.newArea.trim()] || ["Tarea 1"];
+      return act(() => q(sb.from("config").update({
+        reglas: { pkgWarn: num("pkgWarn"), pkgMax: num("pkgMax"), visitHours: num("visitHours"), plateRepeat: Math.max(2, num("plateRepeat")), plateDays: num("plateDays") },
+        estacionamientos: x.spots.split(",").map((s) => s.trim()).filter(Boolean),
+        patentes_residentes: x.resPlates.toUpperCase().split(/\s+/).map((s) => s.replace(/[^A-Z0-9]/g, "")).filter(Boolean),
+        areas
+      }).eq("id", 1)), "Reglas guardadas");
+    }
+  }
+}
+
+async function onClick(e) {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === "sug") { pickSug(b); return; }
+  if (a === "install") { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; render(); } return; }
+  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; render(); return; }
+  if (a === "tab") { tab = b.dataset.t; scrollTo(0, 0); render(); return; }
+  if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
+  if (a === "refresh") return act(async () => {}, "Actualizado");
+  if (a === "copy") {
+    const t = infText(idate || ymd(now())), ta = $("#i-copy");
+    try { await navigator.clipboard.writeText(t); toast("Informe copiado: pégalo en un correo o WhatsApp"); }
+    catch (er) { ta.hidden = false; ta.value = t; ta.select(); toast("Selecciona y copia el texto"); }
+    return;
+  }
+  const u = me();
+  switch (a) {
+    case "vout": return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
+    case "nclose": return act(() => q(sb.from("novedades").update({ abierta: false }).eq("id", id)), "Novedad cerrada");
+    case "rdone": return act(() => q(sb.from("recados").update({ entregado: true }).eq("id", id)), "Recado entregado");
+    case "aread": return act(() => q(sb.from("lecturas").insert({ aviso: id })), "Marcado como leído");
+    case "uact": return act(() => fn({ accion: "activar", id, activo: !!b.dataset.v }), b.dataset.v ? "Usuario activado" : "Usuario desactivado");
+    case "papr": case "prech": {
+      const p = S.permisos.find((p) => p.id === id); if (!p) return;
+      const ok = a === "papr", c = ($("#pc-" + id) || {}).value || "", estado = ok ? "aprobado" : "rechazado";
+      return act(async () => {
+        await q(sb.from("permisos").update({ estado, respuesta: c, resp_por: u.id, resp_ts: iso(now()) }).eq("id", id));
+        await q(sb.from("avisos").insert({ para: p.userId, titulo: `Tu permiso fue ${estado}`, cuerpo: `${p.tipo} para el ${fdate(p.desde)}${p.hasta && p.hasta !== p.desde ? " al " + fdate(p.hasta) : ""}.${c ? "\nComentario: " + c : ""}`, importante: true }));
+      }, `Permiso ${estado}. Se le avisó a ${p.name.split(" ")[0]}.`);
+    }
+  }
+}
+function onInput(e) {
+  const t = e.target;
+  suggest(t);
+  if (t.id === "e-pat") { t.value = t.value.toUpperCase(); $("#e-warn").innerHTML = plateCheck(t.value); }
+  if (t.id === "i-date" && t.value) { idate = t.value; render(); }
+}
+async function onChange(e) {
+  const t = e.target, k = t.dataset.ph; if (!k || !t.files) return;
+  pend[k] = pend[k] || [];
+  for (const f of t.files) { const s = await compress(f); if (s) pend[k].push(s); }
+  t.value = ""; const pv = $("#" + k + "-prev");
+  if (pv) pv.innerHTML = pend[k].map((s) => `<img src="${esc(s.url)}" alt="Foto por adjuntar">`).join("");
+}
+
+// ---------- Arranque ----------
+async function start() {
+  try { big = !!localStorage.getItem("bitacora-big"); } catch (e) {}
+  if (CFG.condominio) $("#condo").textContent = `La bitácora de conserjería de ${CFG.condominio}, en el celular.`;
+  document.addEventListener("submit", onSubmit); document.addEventListener("click", onClick);
+  document.addEventListener("input", onInput); document.addEventListener("change", onChange); document.addEventListener("focusin", onFocus);
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalar = e; if (!me() || tab === "inicio") render(); });
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (!sb) { $("#lf").innerHTML = '<p><b>Falta configurar la app.</b> Abre el archivo config.js y pega la URL y la llave de tu proyecto de Supabase.</p>'; render(); return; }
+  const { data } = await sb.auth.getSession();
+  if (data.session) {
+    cur = data.session.user.id;
+    try { await load(); } catch (e) { $("#l-err").textContent = e.message; cur = null; S = null; }
+  }
+  render();
+  // Revisa novedades cada minuto sin borrar lo que la persona está escribiendo.
+  const refrescar = async () => { if (!me() || busy || document.visibilityState !== "visible") return; try { await load(); chrome(); } catch (e) {} };
+  setInterval(refrescar, 60000);
+  document.addEventListener("visibilitychange", refrescar);
+}
+start();
+})();
