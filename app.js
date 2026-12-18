@@ -37,6 +37,10 @@ const listo = CFG.url && !CFG.url.includes("TU-PROYECTO") && CFG.key && !CFG.key
 const sb = listo ? window.supabase.createClient(CFG.url, CFG.key) : null;
 
 let S = null, cur = null, tab = null, idate = null, DAY = null, big = false, busy = false;
+let estVista = "llegadas", rondaVer = null, ronda = null;
+const RK = () => "relevo-ronda-" + cur;
+const guardaRonda = () => { try { ronda ? localStorage.setItem(RK(), JSON.stringify(ronda)) : localStorage.removeItem(RK()); } catch (e) {} };
+const cargaRonda = () => { try { ronda = JSON.parse(localStorage.getItem(RK()) || "null"); } catch (e) { ronda = null; } };
 const pend = {}, urls = {};
 let instalar = null;
 
@@ -61,6 +65,7 @@ const mPkg = (r) => ({ id: r.id, depto: r.depto, empresa: r.empresa || "", loc: 
 const mNews = (r) => ({ id: r.id, ts: ms(r.ts), type: r.tipo, depto: r.depto || "", desc: r.descripcion, accion: r.accion || "", photos: r.fotos || [], open: r.abierta, by: nm(r.por) });
 const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
 const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [] });
+const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
 const mPerm = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), tipo: r.tipo, desde: r.desde, hasta: r.hasta || "", hora: r.hora || "", motivo: r.motivo, estado: r.estado, resp: r.respuesta || "", respBy: r.resp_por ? nm(r.resp_por) : "", respTs: ms(r.resp_ts) });
 
 async function load() {
@@ -75,7 +80,7 @@ async function load() {
   const hace = (d) => `"${iso(now() - d * D)}"`;
   const pd = Math.max(S.rules.plateDays || 30, 7);
   const nada = Promise.resolve([]);
-  const [tu, es, en, no, re, rp, av, le, pe] = await Promise.all([
+  const [tu, es, en, no, re, rp, av, le, pe, ro] = await Promise.all([
     cons ? q(sb.from("turnos").select("*").gte("ts", iso(now() - 14 * D)).order("ts")) : nada,
     cons ? q(sb.from("estacionamientos").select("*").or(`salida.is.null,entrada.gte.${hace(pd)}`).order("entrada")) : nada,
     cons ? q(sb.from("encomiendas").select("*").or(`retiro.is.null,llegada.gte.${hace(14)}`)) : nada,
@@ -84,13 +89,14 @@ async function load() {
     q(sb.from("reportes").select("*").gte("ts", iso(now() - 30 * D))),
     q(sb.from("avisos").select("*").gte("ts", iso(now() - 60 * D))),
     q(sb.from("lecturas").select("*").gte("ts", iso(now() - 60 * D))),
-    q(sb.from("permisos").select("*").gte("ts", iso(now() - 90 * D)))
+    q(sb.from("permisos").select("*").gte("ts", iso(now() - 90 * D))),
+    cons ? q(sb.from("rondas").select("*").gte("ts", iso(now() - pd * D)).order("ts")) : nada
   ]);
   const reads = {};
   le.forEach((l) => ((reads[l.aviso] = reads[l.aviso] || {})[l.usuario] = ms(l.ts)));
   Object.assign(S, {
     shifts: tu.map(mShift), parking: es.map(mPark), packages: en.map(mPkg), news: no.map(mNews), recados: re.map(mRec),
-    reports: rp.map(mRep), permisos: pe.map(mPerm),
+    reports: rp.map(mRep), permisos: pe.map(mPerm), rondas: ro.map(mRonda),
     avisos: av.map((r) => ({ id: r.id, ts: ms(r.ts), from: r.de, fromName: nm(r.de), to: r.para, title: r.titulo, body: r.cuerpo, important: r.importante, reads: reads[r.id] || {} }))
   });
   DAY = null;
@@ -99,12 +105,12 @@ async function load() {
 async function loadDay(d) {
   const a = iso(dateMs(d)), b = iso(dateMs(d) + D);
   const rng = (t, c) => q(sb.from(t).select("*").gte(c, a).lt(c, b));
-  const [tu, es, e1, e2, no, re, rp, p1, p2_] = await Promise.all([
+  const [tu, es, e1, e2, no, re, rp, p1, p2_, ro] = await Promise.all([
     rng("turnos", "ts"), rng("estacionamientos", "entrada"), rng("encomiendas", "llegada"), rng("encomiendas", "retiro"),
-    rng("novedades", "ts"), rng("recados", "ts"), rng("reportes", "ts"), rng("permisos", "ts"), rng("permisos", "resp_ts")
+    rng("novedades", "ts"), rng("recados", "ts"), rng("reportes", "ts"), rng("permisos", "ts"), rng("permisos", "resp_ts"), rng("rondas", "ts")
   ]);
   const uniq = (l) => [...new Map(l.map((r) => [r.id, r])).values()];
-  DAY = { d, shifts: tu.map(mShift), park: es.map(mPark).sort((x, y) => x.in - y.in), pkgs: uniq([...e1, ...e2]).map(mPkg), news: no.map(mNews).sort((x, y) => x.ts - y.ts), rec: re.map(mRec), reps: rp.map(mRep), perm: uniq([...p1, ...p2_]).map(mPerm) };
+  DAY = { d, shifts: tu.map(mShift), park: es.map(mPark).sort((x, y) => x.in - y.in), pkgs: uniq([...e1, ...e2]).map(mPkg), news: no.map(mNews).sort((x, y) => x.ts - y.ts), rec: re.map(mRec), reps: rp.map(mRep), perm: uniq([...p1, ...p2_]).map(mPerm), rondas: ro.map(mRonda).sort((x, y) => x.ts - y.ts) };
 }
 
 // ---------- Alertas automáticas ----------
@@ -123,6 +129,8 @@ function alerts() {
   S.parking.filter((v) => v.in >= since).forEach((v) => (c[v.plate] = (c[v.plate] || 0) + 1));
   Object.entries(c).forEach(([p, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Estacionamiento", t: `${p} usó estacionamientos de visita ${k} veces en ${r.plateDays} días`, s: "Posible uso como estacionamiento propio. Revisar con administración." }); });
   S.news.filter((x) => x.open).forEach((x) => a.push({ lv: "y", cat: "Novedad abierta", t: `${x.type}${x.depto ? " · depto " + x.depto : ""}: ${x.desc}`, s: `Registrada el ${dt(x.ts)}. Sigue pendiente.` }));
+  const vr = {}; (S.rondas || []).filter((x) => x.ts >= since).forEach((x) => new Set(x.found.map((i) => i.p)).forEach((pl) => (vr[pl] = (vr[pl] || 0) + 1)));
+  Object.entries(vr).forEach(([pl, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Ronda de estacionamientos", t: `${pl} apareció en ${k} rondas de estacionamiento en ${r.plateDays} días`, s: "Lo usa de forma habitual. Revisar con administración." }); });
   S.recados.filter((x) => !x.done && n - x.ts > D).forEach((x) => a.push({ lv: "y", cat: "Recado", t: `Recado para ${x.para} sin entregar hace más de un día`, s: x.desc }));
   return a.sort((x, y) => (x.lv === "r" ? 0 : 1) - (y.lv === "r" ? 0 : 1));
 }
@@ -139,10 +147,10 @@ function plateCheck(p) {
 // ---------- Sugerencias al escribir (patente, depto, recados, quién retira) ----------
 function sugList(id) {
   const up = (s) => String(s || "").trim().toUpperCase(), cnt = (arr) => { const m = {}; arr.forEach((k) => { if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).map(([v, n]) => ({ v, n })); };
-  if (id === "e-pat") {
+  if (id === "e-pat" || id === "rd-pat") {
     const m = {};
     S.parking.forEach((v) => { const k = up(v.plate), o = (m[k] = m[k] || { n: 0, last: 0, depto: "" }); o.n++; if (v.in > o.last) { o.last = v.in; o.depto = v.depto; } });
-    return Object.entries(m).map(([v, o]) => ({ v, n: o.n, info: "depto " + o.depto, fill: { "e-dep": o.depto } }));
+    return Object.entries(m).map(([v, o]) => ({ v, n: o.n, info: "depto " + o.depto, fill: id === "e-pat" ? { "e-dep": o.depto } : {} }));
   }
   if (id === "e-dep" || id === "p-dep" || id === "n-dep") return cnt([...S.parking.map((v) => v.depto), ...S.packages.map((p) => p.depto), ...S.news.map((x) => x.depto)].map(up));
   if (id === "r-para") return cnt(S.recados.map((x) => String(x.para || "").trim()));
@@ -230,13 +238,80 @@ function permCard(p, act) {
 const repCard = (r) => `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.area)} <small>${dt(r.ts)}</small><div class="chk">${r.tasks.map(([t, d]) => `<label>${d ? "✔" : "✗"} ${esc(t)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}${thumbs(r.photos)}</div>`;
 
 // ---------- Pantallas ----------
+
+// ---------- Ronda de estacionamientos ----------
+const segEst = () => `<div class="seg">${[["llegadas", "Llegadas"], ["ronda", ronda ? "Ronda en curso" : "Hacer ronda"], ["rondas", "Reportes de ronda"]].map(([k, l]) => `<button type="button" data-a="estv" data-v="${k}" aria-current="${estVista === k}">${l}</button>`).join("")}</div>`;
+function clasif(s, p) {
+  const r = S.rules, reg = S.parking.find((v) => !v.out && v.plate === p), out = [];
+  if (S.residentPlates.includes(p)) out.push(["r", "Patente de residente"]);
+  if (!reg) out.push(["y", "Sin registro de llegada"]);
+  else if (reg.spot !== s) out.push(["y", `Registrada en ${reg.spot}`]);
+  if (reg && (now() - reg.in) / H >= r.visitHours) out.push(["r", `Lleva ${fmtH((now() - reg.in) / H)}`]);
+  const k = (S.rondas || []).filter((x) => x.ts >= now() - r.plateDays * D && x.found.some((i) => i.p === p)).length + 1;
+  if (k >= r.plateRepeat) out.push(["y", `${k}ª ronda en ${r.plateDays} días`]);
+  if (!out.length) out.push(["g", "Coincide con el registro"]);
+  return out;
+}
+const badges = (e) => e.map((x) => `<span class="badge ${x[0]}">${esc(x[1])}</span>`).join(" ");
+function vRonda() {
+  if (!ronda) return `<div class="card"><h2 style="margin-top:0">Ronda de estacionamientos</h2><p>Baja al estacionamiento y anota cada auto que encuentres en los lugares de visita: el número del lugar y la patente. Al terminar, la app compara con los registros de llegada y arma el reporte.</p><button type="button" class="pk" data-a="rini" style="width:100%">Empezar ronda</button></div>`;
+  const open = S.parking.filter((v) => !v.out).sort((a, b) => spotNum(a.spot) - spotNum(b.spot)), vistos = new Set(ronda.items.map((i) => i.p));
+  const pend = open.filter((v) => !vistos.has(v.plate) && !ronda.no.includes(v.id));
+  return `<div class="card ronda"><b>Ronda en curso</b> <small>· empezó ${hm(ronda.start)} · ${ronda.items.length} autos anotados</small>
+  <form id="f-ritem" style="margin-top:10px"><div class="row"><label>N° de estacionamiento<input id="rd-spot" name="spot" inputmode="numeric" required autocomplete="off" placeholder="Por ejemplo: 12"><span id="rd-hint" class="spotmsg"></span></label>
+  <label>Patente<input id="rd-pat" name="plate" required autocapitalize="characters" maxlength="8" placeholder="ABCD12"></label></div>
+  <button class="pk" style="width:100%">Anotar auto</button></form></div>
+  ${pend.length ? `<h2>Registrados al llegar, por revisar (${pend.length})</h2><p class="mut" style="margin-top:-4px">Confirma si siguen en su lugar.</p>${pend.map((v) => `<div class="card item"><div><span class="plate">${esc(v.plate)}</span> <span class="badge">${esc(v.spot)}</span><br><small>Depto ${esc(v.depto)} · llegó ${dt(v.in)}</small></div><div class="btns" style="flex:1 1 230px"><button type="button" class="ok" data-a="resta" data-id="${v.id}">Está ahí</button><button type="button" class="ghost" data-a="rnoesta" data-id="${v.id}">No está</button></div></div>`).join("")}` : ""}
+  <h2>Anotados en esta ronda (${ronda.items.length})</h2>
+  ${[...ronda.items].sort((a, b) => spotNum(a.s) - spotNum(b.s)).map((i) => `<div class="card item"><div><b class="sv">${esc(i.s)}</b> <span class="plate">${esc(i.p)}</span><br>${badges(clasif(i.s, i.p))}</div><button type="button" class="ghost" data-a="rdel" data-k="${esc(i.s + "|" + i.p)}">Quitar</button></div>`).join("") || '<p class="mut">Todavía no anotas ningún auto.</p>'}
+  <label>Observaciones de la ronda<textarea id="rd-obs" placeholder="Algo que llamó la atención">${esc(ronda.obs || "")}</textarea></label>
+  <div class="btns"><button type="button" class="pk" data-a="rfin">Terminar ronda y generar reporte</button><button type="button" class="ghost" data-a="rcancel">Cancelar ronda</button></div>`;
+}
+function rondaFila(r) {
+  const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length;
+  return `<button type="button" class="card rfila" data-a="rver" data-id="${r.id}"><b>${dt(r.ts)}</b> · ${esc(r.by)}<br><small>${r.found.length} autos · ${pr ? `<b style="color:var(--pk)">${pr} con observaciones</b>` : "sin observaciones"} · ${r.missing.length} registrados no encontrados</small></button>`;
+}
+function vRondas() {
+  const l = [...(S.rondas || [])].sort((a, b) => b.ts - a.ts);
+  const r = rondaVer === "ultima" ? l.find((x) => x.userId === cur) || l[0] : l.find((x) => x.id === rondaVer);
+  if (!r) return `<h2>Reportes de ronda</h2>${l.map(rondaFila).join("") || '<p class="mut">Todavía no hay rondas registradas.</p>'}`;
+  const ok = r.found.filter((i) => i.e.some((x) => x[0] === "g")).length, sinreg = r.found.filter((i) => i.e.some((x) => x[1] === "Sin registro de llegada")).length;
+  const abiertos = r.missing.filter((m) => S.parking.some((v) => v.id === m.id && !v.out));
+  return `<button type="button" class="ghost" data-a="rver" data-id="" style="margin-top:8px">← Todas las rondas</button>
+  <h2>Reporte de ronda · ${dt(r.ts)}</h2><p class="mut" style="margin-top:-4px">Hecha por ${esc(r.by)}</p>
+  <div class="big"><div><b>${r.found.length}</b>Autos encontrados</div><div><b style="color:#0a7d4f">${ok}</b>Coinciden</div><div class="hot"><b>${r.found.length - ok}</b>Con observaciones</div><div class="hot"><b>${sinreg}</b>Sin registro de llegada</div><div><b>${r.missing.length}</b>Registrados no encontrados</div></div>
+  <h2>Autos encontrados</h2><table class="stack"><thead><tr><th>Lugar</th><th>Patente</th><th>Estado</th></tr></thead><tbody>${[...r.found].sort((a, b) => spotNum(a.s) - spotNum(b.s)).map((i) => `<tr><td><b>${esc(i.s)}</b></td><td><b>${esc(i.p)}</b></td><td>${badges(i.e)}</td></tr>`).join("")}</tbody></table>
+  ${r.missing.length ? `<h2>Registrados al llegar pero no encontrados</h2><p class="mut" style="margin-top:-4px">Probablemente salieron sin que se marcara la salida.</p>${r.missing.map((m) => `<div class="card item"><div><span class="plate">${esc(m.p)}</span> <span class="badge">${esc(m.s)}</span><br><small>Depto ${esc(m.d || "")}</small></div>${abiertos.includes(m) ? `<button type="button" class="ghost" data-a="vout" data-id="${m.id}">Marcar salida</button>` : "<small>Salida ya marcada</small>"}</div>`).join("")}${abiertos.length > 1 ? `<button type="button" class="pk" data-a="routall" data-id="${r.id}">Marcar salida a los ${abiertos.length}</button>` : ""}` : ""}
+  ${r.obs ? `<h2>Observaciones</h2><p class="msg">${esc(r.obs)}</p>` : ""}
+  <div class="btns" style="margin-top:16px"><button type="button" data-a="rcopy" data-id="${r.id}">Copiar reporte</button></div><textarea id="rd-copy" hidden readonly></textarea>`;
+}
+function rondaTexto(r) {
+  const L = [`REPORTE DE RONDA DE ESTACIONAMIENTOS · ${CFG.condominio || ""}`, `${dt(r.ts)} · ${r.by}`, "", `Autos encontrados: ${r.found.length}`];
+  [...r.found].sort((a, b) => spotNum(a.s) - spotNum(b.s)).forEach((i) => L.push(`- ${i.s}: ${i.p} (${i.e.map((x) => x[1]).join(", ")})`));
+  if (r.missing.length) { L.push("", `Registrados no encontrados: ${r.missing.length}`); r.missing.forEach((m) => L.push(`- ${m.p} (anotado en ${m.s}, depto ${m.d || ""})`)); }
+  if (r.obs) L.push("", "Observaciones: " + r.obs);
+  return L.join("\n");
+}
+function rondaHint() {
+  const i = $("#rd-spot"), m = $("#rd-hint"); if (!i || !m) return;
+  const sp = normSpot(i.value); if (!i.value.trim()) { m.innerHTML = ""; return; }
+  if (!S.spots.includes(sp)) { m.className = "spotmsg r"; m.textContent = `${sp} no existe`; return; }
+  const v = S.parking.find((x) => !x.out && x.spot === sp), ya = ronda && ronda.items.find((x) => x.s === sp);
+  m.className = "spotmsg";
+  m.innerHTML = ya ? `Ya anotaste ${esc(ya.p)} en ${esc(sp)}` : v ? `Registrado en ${esc(sp)}: <b>${esc(v.plate)}</b> <button type="button" class="ok mini" data-a="rhere" data-s="${esc(sp)}" data-p="${esc(v.plate)}">Sí, está ahí</button>` : `Sin registro de llegada en ${esc(sp)}`;
+}
+function rondaAgrega(sp, pl) {
+  ronda.items = ronda.items.filter((x) => x.s !== sp && x.p !== pl);
+  ronda.items.push({ s: sp, p: pl }); ronda.no = ronda.no.filter((id) => !S.parking.some((v) => v.id === id && v.plate === pl));
+  guardaRonda(); render(); setTimeout(() => { const f = $("#rd-spot"); if (f) f.focus(); }, 50);
+}
 const V = {
 inicio() {
   const u = me(), un = unread(u), tb = TABS[u.role].filter((t) => t[0] !== "inicio"), al = u.role === "guardia" ? alerts().length : 0, pp = S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
   const cnt = { avisos: un.length, al, perm: pp };
   return `<h2>Hola, ${esc(u.name.split(" ")[0])}</h2><p class="mut" style="margin-top:-4px">¿Qué necesitas hacer? Toca un botón.</p>
   ${un.map(avisoCard).join("")}
-  <div class="tiles">${tb.map(([k, l]) => `<button type="button" class="${cnt[k] ? "hot" : ""}" data-a="tab" data-t="${k}"><span>${l}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</span><small>${DESC[k]}</small></button>`).join("")}</div>${instHTML()}`;
+  <div class="tiles">${u.role === "guardia" ? `<button type="button" class="${ronda ? "hot" : ""}" data-a="estv" data-v="ronda"><span>${ronda ? "Ronda en curso" : "Ronda de estacionamientos"}</span><small>${ronda ? "Seguir anotando patentes" : "Bajar y anotar las patentes"}</small></button>` : ""}${tb.map(([k, l]) => `<button type="button" class="${cnt[k] ? "hot" : ""}" data-a="tab" data-t="${k}"><span>${l}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</span><small>${DESC[k]}</small></button>`).join("")}</div>${instHTML()}`;
 },
 avisos() {
   const u = me(), boss = isBoss(u), l = S.avisos.filter((a) => canSee(a, u)).sort((a, b) => b.ts - a.ts);
@@ -280,11 +355,13 @@ turno() {
   <h2>Turnos anteriores</h2>${S.shifts.slice(0, -1).reverse().slice(0, 5).map((s) => `<div class="card"><b>${dt(s.start)}</b> · ${esc(s.recibe)} recibió de ${esc(s.entrega)}<br><small>${esc(s.equipos)}</small></div>`).join("") || '<p class="mut">Sin turnos anteriores.</p>'}`;
 },
 est() {
+  if (estVista === "ronda") return segEst() + vRonda();
+  if (estVista === "rondas") return segEst() + vRondas();
   const n = now(), open = S.parking.filter((v) => !v.out), hist = S.parking.filter((v) => v.out && v.in > n - 7 * D).sort((a, b) => b.in - a.in);
   const enSpot = (sp) => open.find((v) => v.spot === sp), malo = (v) => (n - v.in) / H >= S.rules.visitHours || S.residentPlates.includes(v.plate);
   const ocup = [...open].sort((x, y) => spotNum(x.spot) - spotNum(y.spot)), libres = S.spots.filter((sp) => !enSpot(sp)).length;
   const tarjeta = (v) => { const h = (n - v.in) / H, res = S.residentPlates.includes(v.plate); return `<div class="spot oc${malo(v) ? " mal" : ""}" id="c-${v.id}" data-k="${esc(v.plate + " " + v.spot + " " + spotNum(v.spot))}"><div class="item"><b class="sv">${esc(v.spot)}</b><span class="badge ${malo(v) ? "r" : ""}">${fmtH(h)}</span></div><span class="plate">${esc(v.plate)}</span>${res ? ' <span class="badge r">Residente</span>' : ""}<small>Depto ${esc(v.depto)} · llegó ${hm(v.in)}<br>${esc(v.metodo || "Sin dato")}</small><button type="button" class="ghost" data-a="vout" data-id="${v.id}">Marcar salida</button></div>`; };
-  return `<h2>Estacionamientos de visita</h2>
+  return segEst() + `<h2>Estacionamientos de visita</h2>
   <div class="big" style="margin-bottom:12px"><div><b>${ocup.length}</b>Ocupados</div><div><b style="color:#0a7d4f">${libres}</b>Libres de ${S.spots.length}</div></div>
   <div class="mapa">${S.spots.map((sp) => { const v = enSpot(sp); return v ? `<button type="button" class="cel ${malo(v) ? "mal" : "oc"}" data-a="verspot" data-id="${v.id}" aria-label="${esc(sp)} ocupado por ${esc(v.plate)}">${spotNum(sp)}</button>` : `<button type="button" class="cel" data-a="spot" data-s="${esc(sp)}" aria-label="${esc(sp)} libre">${spotNum(sp)}</button>`; }).join("")}</div>
   <p class="mut" style="margin:8px 0 0">Blanco: libre (tócalo para anotar un auto ahí) · Oscuro: ocupado · Rosado: pasado de tiempo o residente.</p>
@@ -360,6 +437,7 @@ inf() {
   <h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}
   <h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}
   <h2>Reportes del personal</h2>${I.reps.map(repCard).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}
+  <h2>Rondas de estacionamiento</h2>${I.rondas.map((r) => rondaFila(r)).join("") || '<p class="mut">Sin rondas este día.</p>'}
   <h2>Permisos</h2>${I.perm.map((p) => permCard(p)).join("") || '<p class="mut">Sin solicitudes este día.</p>'}
   <textarea id="i-copy" hidden readonly></textarea>`;
 },
@@ -411,6 +489,7 @@ function infText(d) {
   L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}${v.metodo ? " (" + v.metodo + ")" : ""}`));
   L.push("", "ENCOMIENDAS"); I.pkgs.forEach((p) => { if (p.in && ymd(p.in) === d) L.push(`- Recibida: depto ${p.depto}, ${p.empresa}, ${p.loc}`); if (p.out && ymd(p.out) === d) L.push(`- Entregada: depto ${p.depto}, retiró ${p.who}`); });
   L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(`- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`));
+  L.push("", "RONDAS DE ESTACIONAMIENTO"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${r.found.length} autos, ${pr} con observaciones, ${r.missing.length} registrados no encontrados`); });
   L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`));
   L.push("", "ALERTAS ACTIVAS"); alerts().forEach((a) => L.push(`- [${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`));
   return L.join("\n");
@@ -462,7 +541,7 @@ async function onSubmit(e) {
     $("#l-err").textContent = "Entrando…";
     const { data, error } = await sb.auth.signInWithPassword({ email, password: x.pass });
     if (error) { $("#l-err").textContent = navigator.onLine ? "Usuario o clave incorrectos." : "Sin conexión a internet."; return; }
-    cur = data.user.id;
+    cur = data.user.id; cargaRonda();
     try { await load(); f.reset(); $("#l-err").textContent = ""; tab = null; render(); }
     catch (err) { $("#l-err").textContent = err.message; await sb.auth.signOut(); cur = null; S = null; }
     return;
@@ -474,6 +553,12 @@ async function onSubmit(e) {
   if (f.classList.contains("ret")) return act(() => q(sb.from("encomiendas").update({ retiro: iso(now()), retira: x.who }).eq("id", f.dataset.id)), "Encomienda entregada");
   switch (f.id) {
     case "f-turno": return act(() => q(sb.from("turnos").insert({ recibe: x.recibe, entrega: x.entrega, guardias: x.guards, equipos: x.equipos, obs: x.obs })), "Relevo guardado");
+    case "f-ritem": {
+      const sp = normSpot(x.spot), pl = x.plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (!S.spots.includes(sp)) { toast(`El estacionamiento ${sp} no existe`); return; }
+      if (pl.length < 4) { toast("Revisa la patente"); return; }
+      rondaAgrega(sp, pl); toast(`${pl} anotado en ${sp}`); return;
+    }
     case "f-est": {
       const plate = x.plate.toUpperCase().replace(/[^A-Z0-9]/g, ""); x.spot = normSpot(x.spot);
       if (!S.spots.includes(x.spot)) { toast(`El estacionamiento ${x.spot} no existe. Revisa el número.`); return; }
@@ -509,7 +594,7 @@ async function onClick(e) {
   const a = b.dataset.a, id = b.dataset.id;
   if (a === "sug") { pickSug(b); return; }
   if (a === "install") { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; render(); } return; }
-  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; render(); return; }
+  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; render(); return; }
   if (a === "tab") { tab = b.dataset.t; scrollTo(0, 0); render(); return; }
   if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
   if (a === "refresh") return act(async () => {}, "Actualizado");
@@ -521,6 +606,24 @@ async function onClick(e) {
   }
   const u = me();
   switch (a) {
+    case "estv": tab = "est"; estVista = b.dataset.v; if (estVista === "rondas") rondaVer = null; render(); scrollTo(0, 0); return;
+    case "rini": ronda = { start: now(), items: [], no: [], obs: "" }; guardaRonda(); render(); setTimeout(() => $("#rd-spot") && $("#rd-spot").focus(), 50); return;
+    case "rhere": rondaAgrega(b.dataset.s, b.dataset.p); toast(`${b.dataset.p} anotado en ${b.dataset.s}`); return;
+    case "resta": { const v = S.parking.find((x) => x.id === id); if (v) rondaAgrega(v.spot, v.plate); return; }
+    case "rnoesta": ronda.no.push(id); guardaRonda(); render(); return;
+    case "rdel": { const [sp, pl] = b.dataset.k.split("|"); ronda.items = ronda.items.filter((x) => !(x.s === sp && x.p === pl)); guardaRonda(); render(); return; }
+    case "rcancel": if (confirm("¿Cancelar la ronda? Se perderá lo que anotaste.")) { ronda = null; guardaRonda(); render(); } return;
+    case "rver": rondaVer = id || null; render(); scrollTo(0, 0); return;
+    case "rcopy": { const r = S.rondas.find((x) => x.id === id), t = rondaTexto(r), ta = $("#rd-copy"); try { await navigator.clipboard.writeText(t); toast("Reporte copiado: pégalo en un correo o WhatsApp"); } catch (er) { ta.hidden = false; ta.value = t; ta.select(); toast("Selecciona y copia el texto"); } return; }
+    case "routall": { const r = S.rondas.find((x) => x.id === id), ids = r.missing.map((m) => m.id).filter((mid) => S.parking.some((v) => v.id === mid && !v.out)); return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).in("id", ids)), `Salida marcada a ${ids.length} autos`); }
+    case "rfin": {
+      if (!ronda.items.length && !confirm("No anotaste ningún auto. ¿Guardar la ronda igual (estacionamiento vacío)?")) return;
+      const vistos = new Set(ronda.items.map((i) => i.p));
+      const found = ronda.items.map((i) => ({ s: i.s, p: i.p, e: clasif(i.s, i.p) }));
+      const missing = S.parking.filter((v) => !v.out && !vistos.has(v.plate)).map((v) => ({ id: v.id, s: v.spot, p: v.plate, d: v.depto }));
+      const obs = ronda.obs || "";
+      return act(async () => { await q(sb.from("rondas").insert({ items: { found, missing }, obs })); ronda = null; guardaRonda(); estVista = "rondas"; rondaVer = "ultima"; }, "Ronda guardada. Este es el reporte.");
+    }
     case "spot": { const sel = $("#e-spot"); if (sel) { sel.value = spotNum(b.dataset.s); spotMsg(); $("#e-form-t").scrollIntoView({ behavior: "smooth" }); setTimeout(() => $("#e-pat").focus({ preventScroll: true }), 400); } return; }
     case "verspot": { const c = $("#c-" + id); if (c) { c.scrollIntoView({ behavior: "smooth", block: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1600); } return; }
     case "vout": return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
@@ -551,6 +654,9 @@ function onInput(e) {
   suggest(t);
   if (t.id === "e-hora") t.dataset.t = "1";
   if (t.id === "e-spot") spotMsg();
+  if (t.id === "rd-spot") rondaHint();
+  if (t.id === "rd-pat") t.value = t.value.toUpperCase();
+  if (t.id === "rd-obs" && ronda) { ronda.obs = t.value; guardaRonda(); }
   if (t.id === "e-buscar") {
     t.value = t.value.toUpperCase(); const k = t.value.replace(/[^A-Z0-9]/g, ""); let vis = 0;
     document.querySelectorAll(".spots .spot[data-k]").forEach((c) => { const ok = !k || c.dataset.k.replace(/[^A-Z0-9 ]/g, "").split(" ").some((w) => w.startsWith(k) || (k.startsWith("V") && w === k)); c.hidden = !ok; if (ok) vis++; });
@@ -578,7 +684,7 @@ async function start() {
   if (!sb) { $("#lf").innerHTML = '<p><b>Falta configurar la app.</b> Abre el archivo config.js y pega la URL y la llave de tu proyecto de Supabase.</p>'; render(); return; }
   const { data } = await sb.auth.getSession();
   if (data.session) {
-    cur = data.session.user.id;
+    cur = data.session.user.id; cargaRonda();
     try { await load(); } catch (e) { $("#l-err").textContent = e.message; cur = null; S = null; }
   }
   render();
