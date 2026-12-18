@@ -17,16 +17,19 @@ const fmtH = (h) => h < 1 ? Math.round(h * 60) + " min" : Math.floor(h) + " h " 
 const ms = (t) => (t ? Date.parse(t) : null);
 const iso = (t) => new Date(t).toISOString();
 const dateMs = (s) => { const [y, m, d] = s.split("-"); return +new Date(+y, m - 1, +d); };
+const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const fdate = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" });
 
-const ROLES = { admin: "Administrador", jefatura: "Jefatura", guardia: "Conserje / guardia", personal: "Personal" };
+const ROLES = { admin: "Administrador", jefatura: "Jefatura", conserje: "Conserje", guardia: "Guardia", personal: "Personal de áreas", externo: "Personal externo" };
 const TABS = {
   guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"]],
   personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"]],
-  jefatura: [["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["inf", "Informe diario"], ["per", "Reportes del personal"]],
-  admin: [["usr", "Usuarios"], ["reg", "Reglas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"]]
+  externo: [["inicio", "Inicio"], ["trab", "Reportar trabajo"], ["hist", "Mis envíos"]],
+  jefatura: [["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["inf", "Informe diario"], ["rondas", "Registros de estacionamientos"], ["per", "Reportes del personal"]],
+  admin: [["usr", "Usuarios"], ["reg", "Reglas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Registros de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"]]
 };
-const DESC = { turno: "Recibir o entregar el turno", est: "Anotar autos de visita", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados" };
+TABS.conserje = TABS.guardia;
+const DESC = { turno: "Recibir o entregar el turno", est: "Anotar autos de visita", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste" };
 const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
 const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
 const EMPRESAS = ["Chilexpress", "Starken", "Correos de Chile", "Mercado Libre", "Blue Express", "Otra"];
@@ -45,10 +48,12 @@ const pend = {}, urls = {};
 let instalar = null;
 
 const isBoss = (u) => u.role === "jefatura" || u.role === "admin";
+const isCons = (u) => ["admin", "jefatura", "guardia", "conserje"].includes(u.role);
+const isTurno = (u) => u.role === "guardia" || u.role === "conserje";
 const me = () => S && S.users.find((u) => u.id === cur);
 const nm = (id) => (S.users.find((u) => u.id === id) || {}).name || "—";
-const toLabel = (t) => ({ todos: "Todos", guardia: "Conserjes y guardias", personal: "Personal de áreas", jefatura: "Jefatura" })[t] || nm(t);
-const recipients = (a) => S.users.filter((x) => x.activo && x.id !== a.from && (a.to === "todos" || a.to === x.role || a.to === x.id || (a.to === "jefatura" && isBoss(x))));
+const toLabel = (t) => ({ todos: "Todos", conserjeria: "Conserjes y guardias", guardia: "Conserjes y guardias", personal: "Personal de áreas", externo: "Personal externo", jefatura: "Jefatura" })[t] || nm(t);
+const recipients = (a) => S.users.filter((x) => x.activo && x.id !== a.from && ((a.to === "todos" && x.role !== "externo") || a.to === x.role || a.to === x.id || (a.to === "jefatura" && isBoss(x)) || ((a.to === "conserjeria" || a.to === "guardia") && isTurno(x))));
 const canSee = (a, u) => isBoss(u) || a.from === u.id || recipients(a).some((x) => x.id === u.id);
 const unread = (u) => S.avisos.filter((a) => a.from !== u.id && recipients(a).some((x) => x.id === u.id) && !a.reads[u.id]);
 const spotNum = (sp) => parseInt(String(sp).replace(/\D/g, "")) || 0;
@@ -64,19 +69,20 @@ const mPark = (r) => ({ id: r.id, plate: r.patente, spot: r.lugar, depto: r.dept
 const mPkg = (r) => ({ id: r.id, depto: r.depto, empresa: r.empresa || "", loc: r.ubicacion || "", obs: r.obs || "", in: ms(r.llegada), out: ms(r.retiro), who: r.retira || "", by: nm(r.por) });
 const mNews = (r) => ({ id: r.id, ts: ms(r.ts), type: r.tipo, depto: r.depto || "", desc: r.descripcion, accion: r.accion || "", photos: r.fotos || [], open: r.abierta, by: nm(r.por) });
 const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
-const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [] });
+const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], empresa: r.empresa || "", lugar: r.lugar || "" });
 const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
 const mPerm = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), tipo: r.tipo, desde: r.desde, hasta: r.hasta || "", hora: r.hora || "", motivo: r.motivo, estado: r.estado, resp: r.respuesta || "", respBy: r.resp_por ? nm(r.resp_por) : "", respTs: ms(r.resp_ts) });
 
 async function load() {
   const perfiles = await q(sb.from("perfiles").select("*").order("nombre"));
-  S = { users: perfiles.map((p) => ({ id: p.id, user: p.usuario, name: p.nombre, role: p.rol, area: p.area || "", activo: p.activo })) };
+  S = { users: perfiles.map((p) => ({ id: p.id, user: p.usuario, name: p.nombre, role: p.rol, area: p.area || "", activo: p.activo, vence: p.vence || "", empresa: p.empresa || "" })) };
   const yo = me();
   if (!yo) throw new Error("Tu usuario no tiene perfil. Habla con el administrador.");
   if (!yo.activo) throw new Error("Tu usuario está desactivado. Habla con el administrador.");
+  if (yo.vence && yo.vence < ymd(now())) throw new Error(`Tu acceso terminó el ${fdate(yo.vence)}. Si necesitas volver a entrar, habla con la administración.`);
   const config = await q(sb.from("config").select("*").eq("id", 1).single());
   Object.assign(S, { rules: config.reglas, areas: config.areas, spots: config.estacionamientos, residentPlates: config.patentes_residentes || [] });
-  const cons = yo.role !== "personal";
+  const cons = isCons(yo);
   const hace = (d) => `"${iso(now() - d * D)}"`;
   const pd = Math.max(S.rules.plateDays || 30, 7);
   const nada = Promise.resolve([]);
@@ -97,7 +103,7 @@ async function load() {
   Object.assign(S, {
     shifts: tu.map(mShift), parking: es.map(mPark), packages: en.map(mPkg), news: no.map(mNews), recados: re.map(mRec),
     reports: rp.map(mRep), permisos: pe.map(mPerm), rondas: ro.map(mRonda),
-    avisos: av.map((r) => ({ id: r.id, ts: ms(r.ts), from: r.de, fromName: nm(r.de), to: r.para, title: r.titulo, body: r.cuerpo, important: r.importante, reads: reads[r.id] || {} }))
+    avisos: av.map((r) => ({ id: r.id, ts: ms(r.ts), from: r.de, fromName: nm(r.de), to: r.para, title: r.titulo, body: r.cuerpo, important: r.importante, ref: r.ref || "", reads: reads[r.id] || {} }))
   });
   DAY = null;
 }
@@ -118,7 +124,7 @@ function alerts() {
   const a = [], n = now(), r = S.rules;
   S.packages.filter((p) => !p.out).forEach((p) => {
     const d = Math.floor((n - p.in) / D);
-    if (d >= r.pkgWarn) { const red = d >= r.pkgMax; a.push({ lv: red ? "r" : "y", cat: "Encomienda", t: `Depto ${p.depto}: paquete de ${p.empresa} lleva ${d} días en ${p.loc}`, s: red ? `Supera el máximo de ${r.pkgMax} días. Avisar a administración y al residente.` : "Recordar al residente que lo retire." }); }
+    if (d >= r.pkgWarn) { const red = d >= r.pkgMax; a.push({ lv: red ? "r" : "y", cat: "Encomienda", t: `Depto ${p.depto}: paquete de ${p.empresa} lleva ${pl(d, "día", "días")} en ${p.loc}`, s: red ? `Supera el máximo de ${pl(r.pkgMax, "día", "días")}. Avisar a administración y al residente.` : "Recordar al residente que lo retire." }); }
   });
   S.parking.filter((v) => !v.out).forEach((v) => {
     const h = (n - v.in) / H;
@@ -130,7 +136,7 @@ function alerts() {
   Object.entries(c).forEach(([p, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Estacionamiento", t: `${p} usó estacionamientos de visita ${k} veces en ${r.plateDays} días`, s: "Posible uso como estacionamiento propio. Revisar con administración." }); });
   S.news.filter((x) => x.open).forEach((x) => a.push({ lv: "y", cat: "Novedad abierta", t: `${x.type}${x.depto ? " · depto " + x.depto : ""}: ${x.desc}`, s: `Registrada el ${dt(x.ts)}. Sigue pendiente.` }));
   const vr = {}; (S.rondas || []).filter((x) => x.ts >= since).forEach((x) => new Set(x.found.map((i) => i.p)).forEach((pl) => (vr[pl] = (vr[pl] || 0) + 1)));
-  Object.entries(vr).forEach(([pl, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Ronda de estacionamientos", t: `${pl} apareció en ${k} rondas de estacionamiento en ${r.plateDays} días`, s: "Lo usa de forma habitual. Revisar con administración." }); });
+  Object.entries(vr).forEach(([pl, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Registro de estacionamientos de visita", t: `${pl} apareció en ${k} registros de estacionamiento en ${r.plateDays} días`, s: "Lo usa de forma habitual. Revisar con administración." }); });
   S.recados.filter((x) => !x.done && n - x.ts > D).forEach((x) => a.push({ lv: "y", cat: "Recado", t: `Recado para ${x.para} sin entregar hace más de un día`, s: x.desc }));
   return a.sort((x, y) => (x.lv === "r" ? 0 : 1) - (y.lv === "r" ? 0 : 1));
 }
@@ -224,7 +230,9 @@ function avisoCard(a) {
   <h3 style="margin:8px 0 0">${esc(a.title)}</h3><p class="msg">${esc(a.body)}</p>
   ${(a.from === u.id || isBoss(u)) && rc.length ? `<small>Leído por ${nr} de ${rc.length}: ${rc.map((x) => (a.reads[x.id] ? "✔ " : "○ ") + esc(x.name)).join(" · ")}</small>` : ""}
   ${isTo && !read ? `<button type="button" class="pk" style="width:100%;margin-top:10px" data-a="aread" data-id="${a.id}">Entendido, ya lo leí</button>` : ""}
-  ${isTo && read ? `<small>✔ Leíste este mensaje el ${dt(read)}</small>` : ""}</div>`;
+  ${isTo && read ? `<small>✔ Leíste este mensaje el ${dt(read)}</small>` : ""}
+  ${a.ref === "turno" ? `<button type="button" class="ghost" style="width:100%;margin-top:8px" data-a="acopy" data-id="${a.id}">Copiar reporte</button><textarea id="ac-${a.id}" hidden readonly></textarea>` : ""}
+  ${a.ref.startsWith("ronda:") ? `<button type="button" class="ghost" style="width:100%;margin-top:8px" data-a="vref" data-id="${esc(a.ref.slice(6))}">Ver reporte completo</button>` : ""}</div>`;
 }
 function permCard(p, act) {
   const [c, l] = ST[p.estado], ant = Math.floor((dateMs(p.desde) - p.ts) / D) + 1;
@@ -235,12 +243,12 @@ function permCard(p, act) {
   ${p.estado !== "pendiente" ? `<p style="margin:8px 0 0"><small>${l} por ${esc(p.respBy)} el ${dt(p.respTs)}${p.resp ? " · Comentario: " + esc(p.resp) : ""}</small></p>` : ""}
   ${act ? `<label style="margin-top:12px">Comentario para ${esc(p.name.split(" ")[0])} (opcional)<input id="pc-${p.id}"></label><div class="btns"><button type="button" class="ok" data-a="papr" data-id="${p.id}">Aprobar</button><button type="button" class="ghost" data-a="prech" data-id="${p.id}">Rechazar</button></div>` : ""}</div>`;
 }
-const repCard = (r) => `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.area)} <small>${dt(r.ts)}</small><div class="chk">${r.tasks.map(([t, d]) => `<label>${d ? "✔" : "✗"} ${esc(t)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}${thumbs(r.photos)}</div>`;
+const repCard = (r) => r.empresa || r.lugar ? `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.empresa || "Personal externo")} <span class="tag">Trabajo externo</span> <small>${dt(r.ts)}</small>${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}<p><b>Trabajo realizado:</b> ${esc(r.extra)}</p>${r.obs ? `<p><b>Queda pendiente:</b> ${esc(r.obs)}</p>` : ""}${thumbs(r.photos)}</div>` : `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.area)} <small>${dt(r.ts)}</small><div class="chk">${r.tasks.map(([t, d]) => `<label>${d ? "✔" : "✗"} ${esc(t)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}${thumbs(r.photos)}</div>`;
 
 // ---------- Pantallas ----------
 
 // ---------- Ronda de estacionamientos ----------
-const segEst = () => `<div class="seg">${[["llegadas", "Llegadas"], ["ronda", ronda ? "Ronda en curso" : "Hacer ronda"], ["rondas", "Reportes de ronda"]].map(([k, l]) => `<button type="button" data-a="estv" data-v="${k}" aria-current="${estVista === k}">${l}</button>`).join("")}</div>`;
+const segEst = () => `<div class="seg">${[["llegadas", "Llegadas"], ["ronda", ronda ? "Registro en curso" : "Registro de estacionamiento"], ["rondas", "Reportes"]].map(([k, l]) => `<button type="button" data-a="estv" data-v="${k}" aria-current="${estVista === k}">${l}</button>`).join("")}</div>`;
 function clasif(s, p) {
   const r = S.rules, reg = S.parking.find((v) => !v.out && v.plate === p), out = [];
   if (S.residentPlates.includes(p)) out.push(["r", "Patente de residente"]);
@@ -248,37 +256,37 @@ function clasif(s, p) {
   else if (reg.spot !== s) out.push(["y", `Registrada en ${reg.spot}`]);
   if (reg && (now() - reg.in) / H >= r.visitHours) out.push(["r", `Lleva ${fmtH((now() - reg.in) / H)}`]);
   const k = (S.rondas || []).filter((x) => x.ts >= now() - r.plateDays * D && x.found.some((i) => i.p === p)).length + 1;
-  if (k >= r.plateRepeat) out.push(["y", `${k}ª ronda en ${r.plateDays} días`]);
+  if (k >= r.plateRepeat) out.push(["y", `Visto en ${k} registros en ${r.plateDays} días`]);
   if (!out.length) out.push(["g", "Coincide con el registro"]);
   return out;
 }
 const badges = (e) => e.map((x) => `<span class="badge ${x[0]}">${esc(x[1])}</span>`).join(" ");
 function vRonda() {
-  if (!ronda) return `<div class="card"><h2 style="margin-top:0">Ronda de estacionamientos</h2><p>Baja al estacionamiento y anota cada auto que encuentres en los lugares de visita: el número del lugar y la patente. Al terminar, la app compara con los registros de llegada y arma el reporte.</p><button type="button" class="pk" data-a="rini" style="width:100%">Empezar ronda</button></div>`;
+  if (!ronda) return `<div class="card"><h2 style="margin-top:0">Registro de estacionamientos de visita</h2><p>Baja al estacionamiento y anota cada auto que encuentres en los lugares de visita: el número del lugar y la patente. Al terminar, la app compara con las llegadas registradas, arma el reporte y lo envía a la jefatura.</p><button type="button" class="pk" data-a="rini" style="width:100%">Empezar registro</button></div>`;
   const open = S.parking.filter((v) => !v.out).sort((a, b) => spotNum(a.spot) - spotNum(b.spot)), vistos = new Set(ronda.items.map((i) => i.p));
   const pend = open.filter((v) => !vistos.has(v.plate) && !ronda.no.includes(v.id));
-  return `<div class="card ronda"><b>Ronda en curso</b> <small>· empezó ${hm(ronda.start)} · ${ronda.items.length} autos anotados</small>
+  return `<div class="card ronda"><b>Registro en curso</b> <small>· empezó ${hm(ronda.start)} · ${pl(ronda.items.length, "auto anotado", "autos anotados")}</small>
   <form id="f-ritem" style="margin-top:10px"><div class="row"><label>N° de estacionamiento<input id="rd-spot" name="spot" inputmode="numeric" required autocomplete="off" placeholder="Por ejemplo: 12"><span id="rd-hint" class="spotmsg"></span></label>
   <label>Patente<input id="rd-pat" name="plate" required autocapitalize="characters" maxlength="8" placeholder="ABCD12"></label></div>
   <button class="pk" style="width:100%">Anotar auto</button></form></div>
   ${pend.length ? `<h2>Registrados al llegar, por revisar (${pend.length})</h2><p class="mut" style="margin-top:-4px">Confirma si siguen en su lugar.</p>${pend.map((v) => `<div class="card item"><div><span class="plate">${esc(v.plate)}</span> <span class="badge">${esc(v.spot)}</span><br><small>Depto ${esc(v.depto)} · llegó ${dt(v.in)}</small></div><div class="btns" style="flex:1 1 230px"><button type="button" class="ok" data-a="resta" data-id="${v.id}">Está ahí</button><button type="button" class="ghost" data-a="rnoesta" data-id="${v.id}">No está</button></div></div>`).join("")}` : ""}
-  <h2>Anotados en esta ronda (${ronda.items.length})</h2>
-  ${[...ronda.items].sort((a, b) => spotNum(a.s) - spotNum(b.s)).map((i) => `<div class="card item"><div><b class="sv">${esc(i.s)}</b> <span class="plate">${esc(i.p)}</span><br>${badges(clasif(i.s, i.p))}</div><button type="button" class="ghost" data-a="rdel" data-k="${esc(i.s + "|" + i.p)}">Quitar</button></div>`).join("") || '<p class="mut">Todavía no anotas ningún auto.</p>'}
-  <label>Observaciones de la ronda<textarea id="rd-obs" placeholder="Algo que llamó la atención">${esc(ronda.obs || "")}</textarea></label>
-  <div class="btns"><button type="button" class="pk" data-a="rfin">Terminar ronda y generar reporte</button><button type="button" class="ghost" data-a="rcancel">Cancelar ronda</button></div>`;
+  <h2>Anotados en este registro (${ronda.items.length})</h2>
+  ${[...ronda.items].sort((a, b) => spotNum(a.s) - spotNum(b.s)).map((i) => `<div class="card item"><div><b class="sv">${esc(i.s)}</b> <span class="plate">${esc(i.p)}</span><br>${badges(clasif(i.s, i.p))}</div><button type="button" class="ghost" data-a="rdel" data-k="${esc(i.s + "|" + i.p)}">Quitar</button></div>`).join("") || '<p class="mut">Todavía no has anotado ningún auto.</p>'}
+  <label>Observaciones<textarea id="rd-obs" placeholder="Algo que llamó la atención">${esc(ronda.obs || "")}</textarea></label>
+  <div class="btns"><button type="button" class="pk" data-a="rfin">Terminar y enviar reporte a la jefatura</button><button type="button" class="ghost" data-a="rcancel">Cancelar registro</button></div>`;
 }
 function rondaFila(r) {
   const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length;
-  return `<button type="button" class="card rfila" data-a="rver" data-id="${r.id}"><b>${dt(r.ts)}</b> · ${esc(r.by)}<br><small>${r.found.length} autos · ${pr ? `<b style="color:var(--pk)">${pr} con observaciones</b>` : "sin observaciones"} · ${r.missing.length} registrados no encontrados</small></button>`;
+  return `<button type="button" class="card rfila" data-a="rver" data-id="${r.id}"><b>${dt(r.ts)}</b> · ${esc(r.by)}<br><small>${pl(r.found.length, "auto", "autos")} · ${pr ? `<b style="color:var(--pk)">${pr} con observaciones</b>` : "sin observaciones"} · ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}</small></button>`;
 }
 function vRondas() {
   const l = [...(S.rondas || [])].sort((a, b) => b.ts - a.ts);
   const r = rondaVer === "ultima" ? l.find((x) => x.userId === cur) || l[0] : l.find((x) => x.id === rondaVer);
-  if (!r) return `<h2>Reportes de ronda</h2>${l.map(rondaFila).join("") || '<p class="mut">Todavía no hay rondas registradas.</p>'}`;
+  if (!r) return `<h2>Reportes de registros de estacionamientos</h2>${l.map(rondaFila).join("") || '<p class="mut">Todavía no hay registros de estacionamiento.</p>'}`;
   const ok = r.found.filter((i) => i.e.some((x) => x[0] === "g")).length, sinreg = r.found.filter((i) => i.e.some((x) => x[1] === "Sin registro de llegada")).length;
   const abiertos = r.missing.filter((m) => S.parking.some((v) => v.id === m.id && !v.out));
-  return `<button type="button" class="ghost" data-a="rver" data-id="" style="margin-top:8px">← Todas las rondas</button>
-  <h2>Reporte de ronda · ${dt(r.ts)}</h2><p class="mut" style="margin-top:-4px">Hecha por ${esc(r.by)}</p>
+  return `<button type="button" class="ghost" data-a="rver" data-id="" style="margin-top:8px">← Todos los registros</button>
+  <h2>Registro de estacionamientos de visita · ${dt(r.ts)}</h2><p class="mut" style="margin-top:-4px">Hecha por ${esc(r.by)}</p>
   <div class="big"><div><b>${r.found.length}</b>Autos encontrados</div><div><b style="color:#0a7d4f">${ok}</b>Coinciden</div><div class="hot"><b>${r.found.length - ok}</b>Con observaciones</div><div class="hot"><b>${sinreg}</b>Sin registro de llegada</div><div><b>${r.missing.length}</b>Registrados no encontrados</div></div>
   <h2>Autos encontrados</h2><table class="stack"><thead><tr><th>Lugar</th><th>Patente</th><th>Estado</th></tr></thead><tbody>${[...r.found].sort((a, b) => spotNum(a.s) - spotNum(b.s)).map((i) => `<tr><td><b>${esc(i.s)}</b></td><td><b>${esc(i.p)}</b></td><td>${badges(i.e)}</td></tr>`).join("")}</tbody></table>
   ${r.missing.length ? `<h2>Registrados al llegar pero no encontrados</h2><p class="mut" style="margin-top:-4px">Probablemente salieron sin que se marcara la salida.</p>${r.missing.map((m) => `<div class="card item"><div><span class="plate">${esc(m.p)}</span> <span class="badge">${esc(m.s)}</span><br><small>Depto ${esc(m.d || "")}</small></div>${abiertos.includes(m) ? `<button type="button" class="ghost" data-a="vout" data-id="${m.id}">Marcar salida</button>` : "<small>Salida ya marcada</small>"}</div>`).join("")}${abiertos.length > 1 ? `<button type="button" class="pk" data-a="routall" data-id="${r.id}">Marcar salida a los ${abiertos.length}</button>` : ""}` : ""}
@@ -286,7 +294,7 @@ function vRondas() {
   <div class="btns" style="margin-top:16px"><button type="button" data-a="rcopy" data-id="${r.id}">Copiar reporte</button></div><textarea id="rd-copy" hidden readonly></textarea>`;
 }
 function rondaTexto(r) {
-  const L = [`REPORTE DE RONDA DE ESTACIONAMIENTOS · ${CFG.condominio || ""}`, `${dt(r.ts)} · ${r.by}`, "", `Autos encontrados: ${r.found.length}`];
+  const L = [`REGISTRO DE ESTACIONAMIENTOS DE VISITA · ${CFG.condominio || ""}`, `${dt(r.ts)} · ${r.by}`, "", `Autos encontrados: ${r.found.length}`];
   [...r.found].sort((a, b) => spotNum(a.s) - spotNum(b.s)).forEach((i) => L.push(`- ${i.s}: ${i.p} (${i.e.map((x) => x[1]).join(", ")})`));
   if (r.missing.length) { L.push("", `Registrados no encontrados: ${r.missing.length}`); r.missing.forEach((m) => L.push(`- ${m.p} (anotado en ${m.s}, depto ${m.d || ""})`)); }
   if (r.obs) L.push("", "Observaciones: " + r.obs);
@@ -305,24 +313,54 @@ function rondaAgrega(sp, pl) {
   ronda.items.push({ s: sp, p: pl }); ronda.no = ronda.no.filter((id) => !S.parking.some((v) => v.id === id && v.plate === pl));
   guardaRonda(); render(); setTimeout(() => { const f = $("#rd-spot"); if (f) f.focus(); }, 50);
 }
+
+// ---------- Reporte de fin de turno ----------
+function turnoDatos() {
+  const n = now(), last = S.shifts[S.shifts.length - 1];
+  const start = last && n - last.start < 16 * H ? last.start : n - 12 * H;
+  const en = (t) => t && t >= start && t <= n;
+  return { start, n, shift: last && last.start === start ? last : null,
+    lleg: S.parking.filter((v) => en(v.in)).sort((a, b) => a.in - b.in), sal: S.parking.filter((v) => en(v.out)).sort((a, b) => a.out - b.out),
+    pin: S.packages.filter((p) => en(p.in)), pout: S.packages.filter((p) => en(p.out)),
+    news: S.news.filter((x) => en(x.ts)).sort((a, b) => a.ts - b.ts), rec: S.recados.filter((x) => en(x.ts)),
+    regs: (S.rondas || []).filter((r) => en(r.ts)),
+    dentro: S.parking.filter((v) => !v.out), bodega: S.packages.filter((p) => !p.out), abiertas: S.news.filter((x) => x.open), sinEntregar: S.recados.filter((x) => !x.done),
+    al: alerts() };
+}
+function turnoTexto(R, u) {
+  const L = [`REPORTE DE TURNO · ${CFG.condominio || ""}`, `${u.name} · desde ${dt(R.start)} hasta ${dt(R.n)}`];
+  if (R.shift) L.push(`Recibió de ${R.shift.entrega}. Equipos: ${R.shift.equipos || "sin dato"}${R.shift.obs ? ". " + R.shift.obs : ""}`);
+  const sec = (t, l, f) => { L.push("", `${t} (${l.length})`); l.forEach((x) => L.push("- " + f(x))); };
+  sec("LLEGADAS DE VISITAS", R.lleg, (v) => `${hm(v.in)} ${v.plate} en ${v.spot}, depto ${v.depto}${v.metodo ? " (" + v.metodo + ")" : ""}`);
+  sec("SALIDAS MARCADAS", R.sal, (v) => `${hm(v.out)} ${v.plate} (${v.spot})`);
+  sec("REGISTROS DE ESTACIONAMIENTOS DE VISITA", R.regs, (r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; return `${hm(r.ts)}: ${pl(r.found.length, "auto", "autos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`; });
+  sec("ENCOMIENDAS RECIBIDAS", R.pin, (p) => `${hm(p.in)} depto ${p.depto}, ${p.empresa}, ${p.loc}`);
+  sec("ENCOMIENDAS ENTREGADAS", R.pout, (p) => `${hm(p.out)} depto ${p.depto}, retiró ${p.who}`);
+  sec("NOVEDADES", R.news, (x) => `${hm(x.ts)} ${x.type}${x.depto ? " (depto " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`);
+  sec("RECADOS", R.rec, (x) => `${x.para}: ${x.desc}${x.done ? " (entregado)" : ""}`);
+  L.push("", "QUEDA PARA EL SIGUIENTE TURNO", `- Autos de visita estacionados: ${R.dentro.length}${R.dentro.length ? " (" + R.dentro.map((v) => v.spot + " " + v.plate).join(", ") + ")" : ""}`,
+    `- Paquetes en bodega: ${R.bodega.length}`, `- Novedades abiertas: ${R.abiertas.length}`, `- Recados sin entregar: ${R.sinEntregar.length}`);
+  sec("ALERTAS ACTIVAS", R.al, (a) => `[${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`);
+  return L.join("\n");
+}
 const V = {
 inicio() {
-  const u = me(), un = unread(u), tb = TABS[u.role].filter((t) => t[0] !== "inicio"), al = u.role === "guardia" ? alerts().length : 0, pp = S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
+  const u = me(), un = unread(u), tb = TABS[u.role].filter((t) => t[0] !== "inicio"), al = isTurno(u) ? alerts().length : 0, pp = S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
   const cnt = { avisos: un.length, al, perm: pp };
-  return `<h2>Hola, ${esc(u.name.split(" ")[0])}</h2><p class="mut" style="margin-top:-4px">¿Qué necesitas hacer? Toca un botón.</p>
+  return `<h2>Hola, ${esc(u.name.split(" ")[0])}</h2><p class="mut" style="margin-top:-4px">¿Qué necesitas hacer? Toca un botón.${u.vence ? ` Tu acceso dura hasta el ${fdate(u.vence)}.` : ""}</p>
   ${un.map(avisoCard).join("")}
-  <div class="tiles">${u.role === "guardia" ? `<button type="button" class="${ronda ? "hot" : ""}" data-a="estv" data-v="ronda"><span>${ronda ? "Ronda en curso" : "Ronda de estacionamientos"}</span><small>${ronda ? "Seguir anotando patentes" : "Bajar y anotar las patentes"}</small></button>` : ""}${tb.map(([k, l]) => `<button type="button" class="${cnt[k] ? "hot" : ""}" data-a="tab" data-t="${k}"><span>${l}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</span><small>${DESC[k]}</small></button>`).join("")}</div>${instHTML()}`;
+  <div class="tiles">${isTurno(u) ? `<button type="button" class="${ronda ? "hot" : ""}" data-a="estv" data-v="ronda"><span>${ronda ? "Registro en curso" : "Registro de estacionamientos de visita"}</span><small>${ronda ? "Seguir anotando patentes" : "Bajar y anotar las patentes"}</small></button>` : ""}${tb.map(([k, l]) => `<button type="button" class="${cnt[k] ? "hot" : ""}" data-a="tab" data-t="${k}"><span>${l}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</span><small>${DESC[k]}</small></button>`).join("")}</div>${instHTML()}`;
 },
 avisos() {
   const u = me(), boss = isBoss(u), l = S.avisos.filter((a) => canSee(a, u)).sort((a, b) => b.ts - a.ts);
-  const form = `<h2>${boss ? "Enviar aviso o mensaje" : "Escribir a jefatura"}</h2><form id="f-av" class="card">
-  ${boss ? `<div class="row"><label>Para<select id="a-to" name="to"><option value="todos">Todos</option><option value="guardia">Conserjes y guardias</option><option value="personal">Personal de áreas</option>${S.users.filter((x) => x.activo && !isBoss(x)).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></label>
+  const form = `<h2>${boss ? "Enviar aviso o mensaje" : "Escribir a la jefatura"}</h2><form id="f-av" class="card">
+  ${boss ? `<div class="row"><label>Para<select id="a-to" name="to"><option value="todos">Todos</option><option value="conserjeria">Conserjes y guardias</option><option value="personal">Personal de áreas</option><option value="externo">Personal externo</option>${S.users.filter((x) => x.activo && !isBoss(x)).map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></label>
   <label>Título<input id="a-tit" name="title" required></label></div>` : ""}
   <label>Mensaje<textarea id="a-body" name="body" required></textarea></label>
   ${boss ? '<div class="chk"><label><input type="checkbox" id="a-imp" name="important"> Marcar como importante</label></div><br>' : ""}
   <button class="pk" style="width:100%">Enviar</button></form>`;
   const list = `<h2>Mensajes</h2>${l.map(avisoCard).join("") || '<p class="mut">No hay mensajes.</p>'}`;
-  return boss ? form + list : list + form;
+  return boss && !unread(u).length ? form + list : list + form;
 },
 perm() {
   const u = me();
@@ -338,12 +376,15 @@ perm() {
   <label>Hasta el día (si es más de uno)<input type="date" id="pm-hasta" name="hasta"></label></div>
   <label>Horario (si es por horas)<input id="pm-hora" name="hora" placeholder="Por ejemplo: salir a las 05:00"></label>
   <label>Motivo<textarea id="pm-mot" name="motivo" required></textarea></label>
-  <button class="pk" style="width:100%">Enviar solicitud a jefatura</button></form>
+  <button class="pk" style="width:100%">Enviar solicitud a la jefatura</button></form>
   <h2>Mis solicitudes</h2>${mine.map((p) => permCard(p)).join("") || '<p class="mut">Aún no has pedido permisos.</p>'}`;
 },
 turno() {
-  const s = S.shifts[S.shifts.length - 1], u = me();
-  return `<h2>Turno actual</h2>${s ? `<div class="card"><b>Recibió:</b> ${esc(s.recibe)} · <b>Entregó:</b> ${esc(s.entrega)}<br><b>Guardias:</b> ${esc(s.guards)}<br><b>Equipos:</b> ${esc(s.equipos)}${s.obs ? `<br><b>Obs.:</b> ${esc(s.obs)}` : ""}<br><small>Desde ${dt(s.start)}</small></div>` : '<p class="mut">Aún no hay turnos registrados.</p>'}
+  const s = S.shifts[S.shifts.length - 1], u = me(), R = turnoDatos();
+  const fin = `<div class="card fin"><h2 style="margin-top:0">Terminar mi turno</h2><p class="mut" style="margin-top:-4px">Todo lo anotado desde ${dt(R.start)} se junta en un reporte y se envía a la jefatura.</p>
+  <div class="big chico"><div><b>${R.lleg.length}</b>Llegadas</div><div><b>${R.sal.length}</b>Salidas</div><div><b>${R.regs.length}</b>Registros estac.</div><div><b>${R.pin.length + R.pout.length}</b>Encomiendas</div><div><b>${R.news.length}</b>Novedades</div><div class="${R.al.length ? "hot" : ""}"><b>${R.al.length}</b>Alertas</div></div>
+  <button type="button" class="pk" data-a="tfin" style="width:100%;margin-top:12px">Terminar turno y enviar reporte a la jefatura</button></div>`;
+  return (isTurno(u) || u.role === "admin" ? fin : "") + `<h2>Turno actual</h2>${s ? `<div class="card"><b>Recibió:</b> ${esc(s.recibe)} · <b>Entregó:</b> ${esc(s.entrega)}<br><b>Guardias:</b> ${esc(s.guards)}<br><b>Equipos:</b> ${esc(s.equipos)}${s.obs ? `<br><b>Obs.:</b> ${esc(s.obs)}` : ""}<br><small>Desde ${dt(s.start)}</small></div>` : '<p class="mut">Aún no hay turnos registrados.</p>'}
   <h2>Registrar relevo de turno</h2>
   <form id="f-turno" class="card"><div class="row">
   <label>Quién recibe<input id="t-rec" name="recibe" required value="${esc(u.name)}"></label>
@@ -437,33 +478,48 @@ inf() {
   <h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}
   <h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}
   <h2>Reportes del personal</h2>${I.reps.map(repCard).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}
-  <h2>Rondas de estacionamiento</h2>${I.rondas.map((r) => rondaFila(r)).join("") || '<p class="mut">Sin rondas este día.</p>'}
+  <h2>Registros de estacionamientos de visita</h2>${I.rondas.map((r) => rondaFila(r)).join("") || '<p class="mut">Sin registros este día.</p>'}
   <h2>Permisos</h2>${I.perm.map((p) => permCard(p)).join("") || '<p class="mut">Sin solicitudes este día.</p>'}
   <textarea id="i-copy" hidden readonly></textarea>`;
 },
+rondas() { return vRondas(); },
 per() { const l = [...S.reports].sort((a, b) => b.ts - a.ts); return `<h2>Reportes del personal (últimos 30 días)</h2>${l.map(repCard).join("") || '<p class="mut">Aún no hay reportes.</p>'}`; },
 rep() {
   const u = me(), tasks = S.areas[u.area] || [], hoy = S.reports.some((r) => r.userId === u.id && ymd(r.ts) === ymd(now()));
   return `<h2>Mi reporte de hoy · ${esc(u.area || "")}</h2>${hoy ? '<p class="mut">Ya enviaste un reporte hoy. Puedes enviar otro si hiciste más cosas.</p>' : ""}
-  <form id="f-rep" class="card"><b>Marca lo que hiciste</b><div class="chk">${tasks.map((t, i) => `<label><input type="checkbox" id="rt-${i}" name="t${i}"> ${esc(t)}</label>`).join("") || '<p class="mut">El administrador aún no carga tareas para tu área.</p>'}</div><br>
+  <form id="f-rep" class="card"><b>Marca lo que hiciste</b><div class="chk">${tasks.map((t, i) => `<label><input type="checkbox" id="rt-${i}" name="t${i}"> ${esc(t)}</label>`).join("") || '<p class="mut">El administrador aún no ha cargado tareas para tu área.</p>'}</div><br>
   <label>Otras tareas<input id="r-extra" name="extra" placeholder="Algo que no esté en la lista"></label>
-  <label>Observaciones para jefatura<textarea id="r-obs" name="obs" placeholder="Qué faltó, qué materiales se necesitan, qué viste"></textarea></label>
+  <label>Observaciones para la jefatura<textarea id="r-obs" name="obs" placeholder="Qué faltó, qué materiales se necesitan, qué viste"></textarea></label>
   ${photoField("r-foto")}
-  <button class="pk" style="width:100%">Enviar a jefatura</button></form>`;
+  <button class="pk" style="width:100%">Enviar a la jefatura</button></form>`;
 },
-hist() { const l = S.reports.filter((r) => r.userId === cur).sort((a, b) => b.ts - a.ts); return `<h2>Mis reportes enviados</h2>${l.map(repCard).join("") || '<p class="mut">Aún no envías reportes.</p>'}`; },
+trab() {
+  const u = me();
+  return `<h2>Reportar trabajo${u.empresa ? " · " + esc(u.empresa) : ""}</h2><p class="mut" style="margin-top:-4px">Cuéntale a la jefatura qué hiciste hoy en el condominio.</p>
+  <form id="f-trab" class="card">
+  <label>¿Dónde trabajaste?<input id="t-lugar" name="lugar" required placeholder="Ej.: ascensor torre B"></label>
+  <label>¿Qué trabajo hiciste?<textarea id="t-hecho" name="hecho" required placeholder="Ej.: cambié la bomba 2 y probé la presión"></textarea></label>
+  <label>¿Quedó algo pendiente?<textarea id="t-pend" name="pend" placeholder="Ej.: falta un repuesto, vuelvo el martes"></textarea></label>
+  ${photoField("t-foto")}
+  <button class="pk" style="width:100%">Enviar a la jefatura</button></form>`;
+},
+hist() { const l = S.reports.filter((r) => r.userId === cur).sort((a, b) => b.ts - a.ts); return `<h2>Mis reportes enviados</h2>${l.map(repCard).join("") || '<p class="mut">Aún no has enviado reportes.</p>'}`; },
 usr() {
-  return `<h2>Usuarios</h2><table class="stack users"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th></tr></thead><tbody>${S.users.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.user)}</td><td>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}</td><td>${u.id === cur ? "<small>Tú</small>" : `${u.activo ? "Activo" : "<b>Desactivado</b>"} <button type="button" class="ghost" data-a="uact" data-id="${u.id}" data-v="${u.activo ? "" : "1"}">${u.activo ? "Desactivar" : "Activar"}</button>`}
-  ${u.id === cur ? "" : `<details class="pwd"><summary>Cambiar rol</summary><form class="rolf ret" data-id="${u.id}"><select name="role" id="ro-${u.id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === u.role ? " selected" : ""}>${v}</option>`).join("")}</select><select name="area" id="ra-${u.id}"><option value="">Área (solo personal)</option>${Object.keys(S.areas).map((a) => `<option${a === u.area ? " selected" : ""}>${esc(a)}</option>`).join("")}</select><button>Guardar</button></form></details>`}
+  return `<h2>Usuarios</h2><table class="stack users"><thead><tr><th>Nombre</th><th>Usuario</th><th>Cargo</th><th>Estado</th></tr></thead><tbody>${S.users.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.user)}</td><td>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}${u.empresa ? " · " + esc(u.empresa) : ""}${u.vence ? `<br><small>${u.vence < ymd(now()) ? "<b>Acceso vencido</b> el" : "Acceso hasta el"} ${fdate(u.vence)}</small>` : ""}</td><td>${u.id === cur ? "<small>Tú</small>" : `${u.activo ? "Activo" : "<b>Desactivado</b>"} <button type="button" class="ghost" data-a="uact" data-id="${u.id}" data-v="${u.activo ? "" : "1"}">${u.activo ? "Desactivar" : "Activar"}</button>`}
+  ${u.id === cur ? "" : `<details class="pwd"><summary>Cambiar cargo</summary><form class="rolf ret" data-id="${u.id}"><select name="role" id="ro-${u.id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === u.role ? " selected" : ""}>${v}</option>`).join("")}</select><span data-solo="personal"${u.role === "personal" ? "" : " hidden"}><select name="area" id="ra-${u.id}"${u.role === "personal" ? "" : " disabled"}><option value="">Área</option>${Object.keys(S.areas).map((a) => `<option${a === u.area ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></span><span data-solo="externo"${u.role === "externo" ? "" : " hidden"}><input name="empresa" id="re-${u.id}" placeholder="Empresa" value="${esc(u.empresa)}"${u.role === "externo" ? "" : " disabled"}><input type="date" name="vence" id="rv-${u.id}" aria-label="Acceso hasta" value="${esc(u.vence)}" required${u.role === "externo" ? "" : " disabled"}></span><button>Guardar</button></form></details>`}
   <details class="pwd"><summary>Cambiar clave</summary><form class="pwdf ret" data-id="${u.id}"><input name="clave" id="pw-${u.id}" type="text" minlength="8" placeholder="Nueva clave (8 o más)" required autocomplete="off"><button>Guardar</button></form></details></td></tr>`).join("")}</tbody></table>
   <h2>Agregar usuario</h2><form id="f-usr" class="card"><div class="row">
   <label>Nombre y apellido<input id="u-name" name="name" required></label>
   <label>Usuario (sin espacios)<input id="u-user" name="user" required autocapitalize="none" pattern="[a-zA-Z0-9._\\-]{3,30}"></label>
   <label>Clave inicial (8 o más)<input id="u-pass" name="pass" type="text" minlength="8" required autocomplete="off"></label>
-  <label>Rol<select id="u-role" name="role">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
-  <label>Área (solo personal)<select id="u-area" name="area"><option value="">—</option>${Object.keys(S.areas).map((a) => `<option>${esc(a)}</option>`).join("")}</select></label></div>
+  <label>Cargo<select id="u-role" name="role">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === "guardia" ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+  <label data-solo="personal" hidden>Área<select id="u-area" name="area" disabled>${Object.keys(S.areas).map((a) => `<option>${esc(a)}</option>`).join("")}</select></label>
+  <label data-solo="externo" hidden>Empresa<input id="u-emp" name="empresa" disabled placeholder="Ej.: Ascensores Sur"></label>
+  <label data-solo="externo" hidden>Acceso hasta<input id="u-vence" name="vence" type="date" required disabled></label></div>
+  <p class="mut" data-solo="externo" hidden>El personal externo solo puede reportar su trabajo. El día después de la fecha de término ya no puede entrar.</p>
   <button class="pk">Crear usuario</button></form>
-  <p class="mut">Las claves se guardan cifradas. Desactivar a alguien le quita el acceso, pero su historial se mantiene.</p>`;
+  <p class="mut">Las claves se guardan cifradas. Desactivar a alguien le quita el acceso, pero su historial se mantiene.</p>
+  <p class="mut"><b>Cargos:</b> el conserje y el guardia usan la portería; el personal de áreas (aseo, mantención, jardinería, reciclaje) envía su reporte diario; el personal externo solo reporta el trabajo que vino a hacer, hasta la fecha que le pongas.</p>`;
 },
 reg() {
   const r = S.rules;
@@ -488,8 +544,8 @@ function infText(d) {
   L.push("", "NOVEDADES"); I.news.forEach((x) => L.push(`- ${hm(x.ts)} ${x.type}${x.depto ? " (depto " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`));
   L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}${v.metodo ? " (" + v.metodo + ")" : ""}`));
   L.push("", "ENCOMIENDAS"); I.pkgs.forEach((p) => { if (p.in && ymd(p.in) === d) L.push(`- Recibida: depto ${p.depto}, ${p.empresa}, ${p.loc}`); if (p.out && ymd(p.out) === d) L.push(`- Entregada: depto ${p.depto}, retiró ${p.who}`); });
-  L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(`- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`));
-  L.push("", "RONDAS DE ESTACIONAMIENTO"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${r.found.length} autos, ${pr} con observaciones, ${r.missing.length} registrados no encontrados`); });
+  L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(r.empresa || r.lugar ? `- ${r.name} (${r.empresa || "externo"}), trabajo externo${r.lugar ? " en " + r.lugar : ""}: ${r.extra}${r.obs ? ". Pendiente: " + r.obs : ""}` : `- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`));
+  L.push("", "REGISTROS DE ESTACIONAMIENTOS DE VISITA"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${pl(r.found.length, "auto", "autos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`); });
   L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`));
   L.push("", "ALERTAS ACTIVAS"); alerts().forEach((a) => L.push(`- [${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`));
   return L.join("\n");
@@ -502,12 +558,12 @@ function chrome() {
   document.documentElement.toggleAttribute("data-big", big); $("#bigb").textContent = big ? "Letra normal" : "Letra grande";
   $("#who").textContent = `${u.name} · ${ROLES[u.role]}${u.area ? " · " + u.area : ""}`;
   const a = alerts(), r = a.filter((x) => x.lv === "r").length, un = unread(u).length, pp = isBoss(u) ? pendPerm().length : 0, st = $("#strip");
-  const cnt = { avisos: un, perm: pp, al: u.role === "personal" ? 0 : a.length };
+  const cnt = { avisos: un, perm: pp, al: isCons(u) ? a.length : 0 };
   $("#tabs").innerHTML = tb.map(([k, l]) => `<button type="button" data-a="tab" data-t="${k}" aria-current="${k === tab}">${l}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</button>`).join("");
   const parts = [], go = [];
   if (un) { parts.push(`${un} ${un > 1 ? "mensajes sin leer" : "mensaje sin leer"}`); go.push("avisos"); }
   if (pp) { parts.push(`${pp} ${pp > 1 ? "permisos por responder" : "permiso por responder"}`); go.push("perm"); }
-  if (u.role !== "personal" && a.length) { parts.push(`${a.length} alertas${r ? ` (${r} graves)` : ""}`); go.push("al"); }
+  if (isCons(u) && a.length) { parts.push(`${a.length} alertas${r ? ` (${r} graves)` : ""}`); go.push("al"); }
   const g = go.find((k) => k !== tab);
   if (g && tab !== "inicio") { st.style.display = "block"; st.dataset.t = g; st.textContent = parts.join(" · ") + " · Ver"; } else st.style.display = "none";
 }
@@ -548,7 +604,7 @@ async function onSubmit(e) {
   }
   const u = me(); if (!u) return;
   const x = fd(f);
-  if (f.classList.contains("rolf")) return act(() => q(sb.from("perfiles").update({ rol: x.role, area: x.role === "personal" ? (x.area || Object.keys(S.areas)[0] || null) : null }).eq("id", f.dataset.id)), "Rol actualizado");
+  if (f.classList.contains("rolf")) return act(() => q(sb.from("perfiles").update({ rol: x.role, area: x.role === "personal" ? (x.area || Object.keys(S.areas)[0] || null) : null, empresa: x.role === "externo" ? (x.empresa || "").trim() || null : null, vence: x.role === "externo" ? x.vence || null : null }).eq("id", f.dataset.id)), "Cargo actualizado");
   if (f.classList.contains("pwdf")) return act(() => fn({ accion: "clave", id: f.dataset.id, clave: x.clave }), "Clave cambiada");
   if (f.classList.contains("ret")) return act(() => q(sb.from("encomiendas").update({ retiro: iso(now()), retira: x.who }).eq("id", f.dataset.id)), "Encomienda entregada");
   switch (f.id) {
@@ -571,10 +627,11 @@ async function onSubmit(e) {
     case "f-paq": return act(() => q(sb.from("encomiendas").insert({ depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs })), "Encomienda registrada");
     case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await q(sb.from("novedades").insert({ tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos })); }, "Novedad guardada");
     case "f-rec": return act(() => q(sb.from("recados").insert({ para: x.para, descripcion: x.desc })), "Recado guardado");
-    case "f-rep": { const t = S.areas[u.area] || []; tab = "hist"; return act(async () => { const fotos = await upload("r-foto"); await q(sb.from("reportes").insert({ area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos })); }, "Reporte enviado a jefatura"); }
+    case "f-rep": { const t = S.areas[u.area] || []; tab = "hist"; return act(async () => { const fotos = await upload("r-foto"); await q(sb.from("reportes").insert({ area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos })); }, "Reporte enviado a la jefatura"); }
     case "f-av": { const boss = isBoss(u); return act(() => q(sb.from("avisos").insert({ para: boss ? x.to : "jefatura", titulo: boss ? x.title : "Mensaje de " + u.name, cuerpo: x.body, importante: !!x.important })), "Mensaje enviado"); }
-    case "f-perm": return act(() => q(sb.from("permisos").insert({ tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo })), "Solicitud enviada. Te avisaremos cuando jefatura responda.");
-    case "f-usr": return act(() => fn({ accion: "crear", nombre: x.name, usuario: x.user, clave: x.pass, rol: x.role, area: x.area }), "Usuario creado");
+    case "f-perm": return act(() => q(sb.from("permisos").insert({ tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo })), "Solicitud enviada. Te avisaremos cuando la jefatura responda.");
+    case "f-trab": { tab = "hist"; return act(async () => { const fotos = await upload("t-foto"); await q(sb.from("reportes").insert({ area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, fotos })); await q(sb.from("avisos").insert({ para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nQueda pendiente: " + x.pend : ""}${fotos.length ? `\nAdjuntó ${pl(fotos.length, "foto", "fotos")}; están en Reportes del personal.` : ""}` })); }, "Trabajo enviado a la jefatura"); }
+    case "f-usr": return act(() => fn({ accion: "crear", nombre: x.name, usuario: x.user, clave: x.pass, rol: x.role, area: x.area, empresa: x.empresa, vence: x.vence }), "Usuario creado");
     case "f-reg": {
       const num = (k) => Math.max(1, parseInt(x[k]) || 1), areas = {};
       Object.keys(S.areas).forEach((a, i) => { const l = (x["a" + i] || "").split("\n").map((s) => s.trim()).filter(Boolean); if (l.length) areas[a] = l; });
@@ -595,7 +652,7 @@ async function onClick(e) {
   if (a === "sug") { pickSug(b); return; }
   if (a === "install") { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; render(); } return; }
   if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; render(); return; }
-  if (a === "tab") { tab = b.dataset.t; scrollTo(0, 0); render(); return; }
+  if (a === "tab") { tab = b.dataset.t; if (tab === "rondas") rondaVer = null; scrollTo(0, 0); render(); return; }
   if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
   if (a === "refresh") return act(async () => {}, "Actualizado");
   if (a === "copy") {
@@ -612,18 +669,31 @@ async function onClick(e) {
     case "resta": { const v = S.parking.find((x) => x.id === id); if (v) rondaAgrega(v.spot, v.plate); return; }
     case "rnoesta": ronda.no.push(id); guardaRonda(); render(); return;
     case "rdel": { const [sp, pl] = b.dataset.k.split("|"); ronda.items = ronda.items.filter((x) => !(x.s === sp && x.p === pl)); guardaRonda(); render(); return; }
-    case "rcancel": if (confirm("¿Cancelar la ronda? Se perderá lo que anotaste.")) { ronda = null; guardaRonda(); render(); } return;
-    case "rver": rondaVer = id || null; render(); scrollTo(0, 0); return;
+    case "rcancel": if (confirm("¿Cancelar el registro? Se perderá lo que anotaste.")) { ronda = null; guardaRonda(); render(); } return;
+    case "rver": case "vref": rondaVer = id || null; if (isBoss(u)) tab = "rondas"; else { tab = "est"; estVista = "rondas"; } render(); scrollTo(0, 0); return;
     case "rcopy": { const r = S.rondas.find((x) => x.id === id), t = rondaTexto(r), ta = $("#rd-copy"); try { await navigator.clipboard.writeText(t); toast("Reporte copiado: pégalo en un correo o WhatsApp"); } catch (er) { ta.hidden = false; ta.value = t; ta.select(); toast("Selecciona y copia el texto"); } return; }
-    case "routall": { const r = S.rondas.find((x) => x.id === id), ids = r.missing.map((m) => m.id).filter((mid) => S.parking.some((v) => v.id === mid && !v.out)); return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).in("id", ids)), `Salida marcada a ${ids.length} autos`); }
+    case "routall": { const r = S.rondas.find((x) => x.id === id), ids = r.missing.map((m) => m.id).filter((mid) => S.parking.some((v) => v.id === mid && !v.out)); return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).in("id", ids)), `Salida marcada a ${pl(ids.length, "auto", "autos")}`); }
     case "rfin": {
-      if (!ronda.items.length && !confirm("No anotaste ningún auto. ¿Guardar la ronda igual (estacionamiento vacío)?")) return;
+      if (!ronda.items.length && !confirm("No anotaste ningún auto. ¿Guardar el registro igual (estacionamiento vacío)?")) return;
       const vistos = new Set(ronda.items.map((i) => i.p));
       const found = ronda.items.map((i) => ({ s: i.s, p: i.p, e: clasif(i.s, i.p) }));
       const missing = S.parking.filter((v) => !v.out && !vistos.has(v.plate)).map((v) => ({ id: v.id, s: v.spot, p: v.plate, d: v.depto }));
       const obs = ronda.obs || "";
-      return act(async () => { await q(sb.from("rondas").insert({ items: { found, missing }, obs })); ronda = null; guardaRonda(); estVista = "rondas"; rondaVer = "ultima"; }, "Ronda guardada. Este es el reporte.");
+      const ok = found.filter((i) => i.e.some((x) => x[0] === "g")).length, grave = found.some((i) => i.e.some((x) => x[0] === "r"));
+      const lineas = found.filter((i) => !i.e.some((x) => x[0] === "g")).slice(0, 8).map((i) => `• ${i.s} ${i.p}: ${i.e.map((x) => x[1]).join(", ")}`);
+      const cuerpo = [`${pl(found.length, "auto encontrado", "autos encontrados")} · ${pl(ok, "coincide", "coinciden")} · ${found.length - ok} con observaciones · ${pl(missing.length, "registrado no encontrado", "registrados no encontrados")}.`, ...lineas, missing.length ? `No encontrados: ${missing.map((m) => m.p).join(", ")}` : "", obs ? `Observaciones: ${obs}` : ""].filter(Boolean).join("\n");
+      return act(async () => {
+        const nueva = await q(sb.from("rondas").insert({ items: { found, missing }, obs }).select("id").single());
+        await q(sb.from("avisos").insert({ para: "jefatura", titulo: `Registro de estacionamientos de visita · ${hm(now())}`, cuerpo, importante: grave, ref: "ronda:" + nueva.id }));
+        ronda = null; guardaRonda(); estVista = "rondas"; rondaVer = nueva.id;
+      }, "Registro guardado y enviado a la jefatura.");
     }
+    case "tfin": {
+      if (!confirm("¿Terminar tu turno y enviar el reporte a la jefatura?")) return;
+      const R = turnoDatos();
+      return act(() => q(sb.from("avisos").insert({ para: "jefatura", titulo: `Reporte de turno · ${u.name} · ${hm(R.start)} a ${hm(R.n)}`, cuerpo: turnoTexto(R, u), importante: R.al.some((a) => a.lv === "r"), ref: "turno" })), "Reporte de turno enviado a la jefatura. Gracias por tu turno.");
+    }
+    case "acopy": { const a = S.avisos.find((x) => x.id === id), ta = $("#ac-" + id); try { await navigator.clipboard.writeText(a.title + "\n\n" + a.body); toast("Copiado: pégalo en un correo o WhatsApp"); } catch (er) { if (ta) { ta.hidden = false; ta.value = a.body; ta.select(); } toast("Selecciona y copia el texto"); } return; }
     case "spot": { const sel = $("#e-spot"); if (sel) { sel.value = spotNum(b.dataset.s); spotMsg(); $("#e-form-t").scrollIntoView({ behavior: "smooth" }); setTimeout(() => $("#e-pat").focus({ preventScroll: true }), 400); } return; }
     case "verspot": { const c = $("#c-" + id); if (c) { c.scrollIntoView({ behavior: "smooth", block: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1600); } return; }
     case "vout": return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
@@ -666,7 +736,9 @@ function onInput(e) {
   if (t.id === "i-date" && t.value) { idate = t.value; render(); }
 }
 async function onChange(e) {
-  const t = e.target, k = t.dataset.ph; if (!k || !t.files) return;
+  const t = e.target;
+  if (t.name === "role" && t.form) { t.form.querySelectorAll("[data-solo]").forEach((el) => { const off = el.dataset.solo !== t.value; el.hidden = off; el.querySelectorAll("input, select").forEach((c) => { c.disabled = off; }); if (el.matches("input, select")) el.disabled = off; }); return; }
+  const k = t.dataset.ph; if (!k || !t.files) return;
   pend[k] = pend[k] || [];
   for (const f of t.files) { const s = await compress(f); if (s) pend[k].push(s); }
   t.value = ""; const pv = $("#" + k + "-prev");
