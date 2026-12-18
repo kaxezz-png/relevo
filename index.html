@@ -52,7 +52,8 @@ header .top{display:flex;justify-content:space-between;align-items:center;gap:12
 header h1{font-size:20px}
 header button{background:transparent;color:var(--bg);border:1.5px solid currentColor;min-height:40px;padding:6px 12px;font-size:14px}
 #who{font-size:13px;opacity:.85}
-.tabs{display:flex;gap:4px;overflow-x:auto;max-width:1000px;margin:12px auto 0;scrollbar-width:none}
+.tabs{display:flex;gap:4px;overflow-x:auto;max-width:1000px;margin:12px auto 0;scrollbar-width:thin;padding-bottom:2px}
+@media(min-width:700px){.tabs{flex-wrap:wrap;overflow-x:visible;row-gap:6px;padding-bottom:10px}.tabs button{border-radius:10px}}
 .tabs button{flex:none;background:transparent;color:var(--bg);border-radius:10px 10px 0 0;opacity:.75;font-size:15px;padding:10px 14px}
 .tabs button[aria-current=true]{background:var(--bg);color:var(--ink);opacity:1}
 #strip{display:none;max-width:1000px;margin:12px auto 0;padding:10px 14px;border-radius:12px;background:var(--pk);color:#fff;font-weight:600;cursor:pointer;border:0;width:calc(100% - 2*max(5vw,16px))}
