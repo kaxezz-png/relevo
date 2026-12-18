@@ -107,6 +107,24 @@ details.pwd summary{cursor:pointer;font-size:14px;color:var(--mut);padding:6px 0
 .sug>small{flex-basis:100%}
 .sug button{background:var(--card);color:var(--ink);border:1.5px solid var(--pk);min-height:44px;padding:8px 12px;font-weight:700;font-size:16px}
 .sug button small{font-weight:400;color:var(--mut);font-size:13px}
+.spots{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:8px}
+.spot{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;text-align:left;color:var(--ink);font-weight:400;min-height:150px}
+.spot.oc{border-color:var(--ink)}.spot.mal{border-color:var(--pk)}
+.spot.libre{border-style:dashed;justify-content:flex-start;cursor:pointer}
+.spot.libre span{font:700 22px "Space Grotesk",sans-serif;color:#0a7d4f}
+.spot .sv{font:700 18px "Space Grotesk",sans-serif}
+.spot button{margin-top:auto;min-height:40px;padding:6px 10px;font-size:14px}
+.spot .plate{font-size:26px}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.opts label{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;min-height:48px;font-size:16px;margin:0;cursor:pointer;background:var(--bg)}
+.opts label:has(input:checked){border-color:var(--pk);box-shadow:0 0 0 1px var(--pk)}
+.opts input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--pk)}
+.mapa{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px}
+.cel{min-height:46px;padding:0;border-radius:8px;background:var(--card);color:var(--ink);border:1.5px dashed var(--line);font:700 16px "Space Grotesk",sans-serif}
+.cel.oc{background:var(--ink);color:var(--bg);border:0}.cel.mal{background:var(--pk);color:#fff;border:0}
+.spotmsg{display:block;margin-top:6px;font-size:14px;font-weight:700;min-height:1em}.spotmsg.r{color:var(--pk)}.spotmsg.g{color:#0a7d4f}
+.spot.flash{outline:4px solid var(--pk);outline-offset:2px}
+.spot[hidden]{display:none}
 .load{padding:40px 0;text-align:center;color:var(--mut)}
 
 header{padding-top:max(14px,env(safe-area-inset-top))}

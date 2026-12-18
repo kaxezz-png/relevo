@@ -47,6 +47,8 @@ const toLabel = (t) => ({ todos: "Todos", guardia: "Conserjes y guardias", perso
 const recipients = (a) => S.users.filter((x) => x.activo && x.id !== a.from && (a.to === "todos" || a.to === x.role || a.to === x.id || (a.to === "jefatura" && isBoss(x))));
 const canSee = (a, u) => isBoss(u) || a.from === u.id || recipients(a).some((x) => x.id === u.id);
 const unread = (u) => S.avisos.filter((a) => a.from !== u.id && recipients(a).some((x) => x.id === u.id) && !a.reads[u.id]);
+const spotNum = (sp) => parseInt(String(sp).replace(/\D/g, "")) || 0;
+const normSpot = (x) => { const t = String(x || "").trim().toUpperCase().replace(/\s/g, ""); return /^\d+$/.test(t) ? "V" + parseInt(t) : t; };
 const pendPerm = () => S.permisos.filter((p) => p.estado === "pendiente");
 
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); }
@@ -54,7 +56,7 @@ async function q(p) { const { data, error } = await p; if (error) throw error; r
 
 // ---------- Traducción de filas de la base de datos al formato de la app ----------
 const mShift = (r) => ({ id: r.id, start: ms(r.ts), recibe: r.recibe, entrega: r.entrega, guards: r.guardias || "", equipos: r.equipos || "", obs: r.obs || "" });
-const mPark = (r) => ({ id: r.id, plate: r.patente, spot: r.lugar, depto: r.depto, in: ms(r.entrada), out: ms(r.salida), by: nm(r.por) });
+const mPark = (r) => ({ id: r.id, plate: r.patente, spot: r.lugar, depto: r.depto, metodo: r.metodo || "", in: ms(r.entrada), out: ms(r.salida), by: nm(r.por) });
 const mPkg = (r) => ({ id: r.id, depto: r.depto, empresa: r.empresa || "", loc: r.ubicacion || "", obs: r.obs || "", in: ms(r.llegada), out: ms(r.retiro), who: r.retira || "", by: nm(r.por) });
 const mNews = (r) => ({ id: r.id, ts: ms(r.ts), type: r.tipo, depto: r.depto || "", desc: r.descripcion, accion: r.accion || "", photos: r.fotos || [], open: r.abierta, by: nm(r.por) });
 const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
@@ -279,17 +281,29 @@ turno() {
 },
 est() {
   const n = now(), open = S.parking.filter((v) => !v.out), hist = S.parking.filter((v) => v.out && v.in > n - 7 * D).sort((a, b) => b.in - a.in);
-  return `<h2>Registrar ingreso a estacionamiento de visitas</h2>
+  const enSpot = (sp) => open.find((v) => v.spot === sp), malo = (v) => (n - v.in) / H >= S.rules.visitHours || S.residentPlates.includes(v.plate);
+  const ocup = [...open].sort((x, y) => spotNum(x.spot) - spotNum(y.spot)), libres = S.spots.filter((sp) => !enSpot(sp)).length;
+  const tarjeta = (v) => { const h = (n - v.in) / H, res = S.residentPlates.includes(v.plate); return `<div class="spot oc${malo(v) ? " mal" : ""}" id="c-${v.id}" data-k="${esc(v.plate + " " + v.spot + " " + spotNum(v.spot))}"><div class="item"><b class="sv">${esc(v.spot)}</b><span class="badge ${malo(v) ? "r" : ""}">${fmtH(h)}</span></div><span class="plate">${esc(v.plate)}</span>${res ? ' <span class="badge r">Residente</span>' : ""}<small>Depto ${esc(v.depto)} · llegó ${hm(v.in)}<br>${esc(v.metodo || "Sin dato")}</small><button type="button" class="ghost" data-a="vout" data-id="${v.id}">Marcar salida</button></div>`; };
+  return `<h2>Estacionamientos de visita</h2>
+  <div class="big" style="margin-bottom:12px"><div><b>${ocup.length}</b>Ocupados</div><div><b style="color:#0a7d4f">${libres}</b>Libres de ${S.spots.length}</div></div>
+  <div class="mapa">${S.spots.map((sp) => { const v = enSpot(sp); return v ? `<button type="button" class="cel ${malo(v) ? "mal" : "oc"}" data-a="verspot" data-id="${v.id}" aria-label="${esc(sp)} ocupado por ${esc(v.plate)}">${spotNum(sp)}</button>` : `<button type="button" class="cel" data-a="spot" data-s="${esc(sp)}" aria-label="${esc(sp)} libre">${spotNum(sp)}</button>`; }).join("")}</div>
+  <p class="mut" style="margin:8px 0 0">Blanco: libre (tócalo para anotar un auto ahí) · Oscuro: ocupado · Rosado: pasado de tiempo o residente.</p>
+  <h2 id="e-form-t">Registrar llegada de visita</h2>
   <form id="f-est" class="card">
-  <label>Patente<input id="e-pat" name="plate" required autocapitalize="characters" placeholder="ABCD12" maxlength="8"></label>
+  <div class="row"><label>Patente<input id="e-pat" name="plate" required autocapitalize="characters" placeholder="ABCD12" maxlength="8"></label>
+  <label>Hora de llegada<input type="time" id="e-hora" name="hora" value="${p2(new Date().getHours())}:${p2(new Date().getMinutes())}" required></label></div>
   <div id="e-warn"></div>
-  <div class="row"><label>Estacionamiento<select id="e-spot" name="spot">${S.spots.map((s) => `<option>${esc(s)}</option>`).join("")}</select></label>
+  <div class="row"><label>N° de estacionamiento<input id="e-spot" name="spot" required inputmode="numeric" autocomplete="off" placeholder="Por ejemplo: 12"><span id="e-spotmsg" class="spotmsg"></span></label>
   <label>Visita al depto<input id="e-dep" name="depto" required inputmode="numeric"></label></div>
-  <button class="pk">Registrar ingreso</button></form>
-  <h2>Ahora en el estacionamiento (${open.length})</h2>
-  ${open.map((v) => { const h = (n - v.in) / H, over = h >= S.rules.visitHours, res = S.residentPlates.includes(v.plate); return `<div class="card item"><div><span class="plate">${esc(v.plate)}</span> <span class="badge ${over || res ? "r" : ""}">${esc(v.spot)} · ${fmtH(h)}</span>${res ? ' <span class="badge r">Residente</span>' : ""}<br><small>Visita al ${esc(v.depto)} · entró ${dt(v.in)} · registró ${esc(v.by)}</small></div><button type="button" class="ghost" data-a="vout" data-id="${v.id}">Marcar salida</button></div>`; }).join("") || '<p class="mut">No hay vehículos de visita.</p>'}
+  <b style="font-size:14px">Método de entrada</b>
+  <div class="opts"><label><input type="radio" name="metodo" id="e-qr" value="Con QR de invitación" required> Con QR de invitación</label><label><input type="radio" name="metodo" id="e-noqr" value="Sin QR"> Sin QR</label></div>
+  <button class="pk" style="margin-top:14px">Registrar llegada</button></form>
+  <h2>Autos estacionados ahora (${ocup.length})</h2>
+  <input id="e-buscar" type="search" autocapitalize="characters" autocomplete="off" placeholder="Buscar patente o N° de estacionamiento" style="margin-bottom:12px">
+  <p id="e-nada" class="mut" hidden>No hay ningún auto con esa patente o número.</p>
+  <div class="spots">${ocup.map(tarjeta).join("") || '<p class="mut">No hay autos de visita estacionados.</p>'}</div>
   <h2>Últimos 7 días</h2>
-  <table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Entrada</th><th>Salida</th></tr></thead><tbody>${hist.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${dt(v.in)}</td><td>${dt(v.out)}</td></tr>`).join("")}</tbody></table>`;
+  <table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${hist.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${dt(v.in)}</td><td>${dt(v.out)}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table>`;
 },
 paq() {
   const n = now(), pen = S.packages.filter((p) => !p.out).sort((a, b) => a.in - b.in), ret = S.packages.filter((p) => p.out).sort((a, b) => b.out - a.out).slice(0, 8), r = S.rules;
@@ -342,7 +356,7 @@ inf() {
   <div class="big"><div><b>${I.park.length}</b>Visitas en estacionamiento</div><div><b>${pin.length}</b>Encomiendas recibidas</div><div><b>${pout.length}</b>Encomiendas entregadas</div><div><b>${I.news.length}</b>Novedades</div><div><b>${I.reps.length}</b>Reportes del personal</div><div class="hot"><b>${alerts().length}</b>Alertas activas ahora</div></div>
   <h2>Turnos</h2>${I.shifts.map((s) => `<div class="card"><b>${hm(s.start)}</b> · Recibió ${esc(s.recibe)}, entregó ${esc(s.entrega)}<br><small>Guardias: ${esc(s.guards)} · Equipos: ${esc(s.equipos)}${s.obs ? " · " + esc(s.obs) : ""}</small></div>`).join("") || '<p class="mut">Sin relevos este día.</p>'}
   <h2>Novedades</h2>${I.news.map((x) => `<div class="card"><b>${hm(x.ts)} · ${esc(x.type)}</b>${x.depto ? " · depto " + esc(x.depto) : ""} ${x.open ? '<span class="badge y">Abierta</span>' : ""}<br>${esc(x.desc)}${x.accion ? `<br><small>Acción: ${esc(x.accion)}</small>` : ""}<br><small>${esc(x.by)}</small>${thumbs(x.photos)}</div>`).join("") || '<p class="mut">Sin novedades.</p>'}
-  <h2>Estacionamientos de visita</h2><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Entrada</th><th>Salida</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Sigue dentro"}</td></tr>`).join("")}</tbody></table>
+  <h2>Estacionamientos de visita</h2><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Sigue dentro"}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table>
   <h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}
   <h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}
   <h2>Reportes del personal</h2>${I.reps.map(repCard).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}
@@ -381,7 +395,7 @@ reg() {
   <label>Máximo de visita (horas)<input type="number" min="1" id="g-vh" name="visitHours" value="${r.visitHours}"></label>
   <label>Patente repetida (veces)<input type="number" min="2" id="g-pr" name="plateRepeat" value="${r.plateRepeat}"></label>
   <label>…en cuántos días<input type="number" min="1" id="g-pd" name="plateDays" value="${r.plateDays}"></label></div>
-  <label>Estacionamientos de visita (separados por coma)<input id="g-sp" name="spots" value="${esc(S.spots.join(", "))}"></label>
+  <label>Cantidad de estacionamientos de visita (quedan como V1, V2, V3…)<input type="number" min="1" max="500" id="g-sp" name="spots" value="${S.spots.length}"></label>
   <label>Patentes de residentes (no pueden usar visitas)<textarea id="g-rp" name="resPlates">${esc(S.residentPlates.join("\n"))}</textarea></label>
   ${Object.keys(S.areas).map((a, i) => `<label>Tareas de ${esc(a)} (una por línea, deja vacío para quitar el área)<textarea id="g-a${i}" name="a${i}">${esc(S.areas[a].join("\n"))}</textarea></label>`).join("")}
   <label>Agregar un área nueva<input id="g-new" name="newArea" placeholder="Por ejemplo: Piscina"></label>
@@ -394,7 +408,7 @@ function infText(d) {
   const I = DAY, L = [`RELEVO · INFORME DIARIO DE TURNO · ${CFG.condominio || ""} · ${d}`, ""];
   L.push("TURNOS"); I.shifts.forEach((s) => L.push(`- ${hm(s.start)} recibió ${s.recibe}, entregó ${s.entrega}. Equipos: ${s.equipos}. ${s.obs || ""}`));
   L.push("", "NOVEDADES"); I.news.forEach((x) => L.push(`- ${hm(x.ts)} ${x.type}${x.depto ? " (depto " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`));
-  L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}`));
+  L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}${v.metodo ? " (" + v.metodo + ")" : ""}`));
   L.push("", "ENCOMIENDAS"); I.pkgs.forEach((p) => { if (p.in && ymd(p.in) === d) L.push(`- Recibida: depto ${p.depto}, ${p.empresa}, ${p.loc}`); if (p.out && ymd(p.out) === d) L.push(`- Entregada: depto ${p.depto}, retiró ${p.who}`); });
   L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(`- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`));
   L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`));
@@ -460,7 +474,15 @@ async function onSubmit(e) {
   if (f.classList.contains("ret")) return act(() => q(sb.from("encomiendas").update({ retiro: iso(now()), retira: x.who }).eq("id", f.dataset.id)), "Encomienda entregada");
   switch (f.id) {
     case "f-turno": return act(() => q(sb.from("turnos").insert({ recibe: x.recibe, entrega: x.entrega, guardias: x.guards, equipos: x.equipos, obs: x.obs })), "Relevo guardado");
-    case "f-est": { const plate = x.plate.toUpperCase().replace(/[^A-Z0-9]/g, ""); return act(() => q(sb.from("estacionamientos").insert({ patente: plate, lugar: x.spot, depto: x.depto })), `Ingreso de ${plate} registrado`); }
+    case "f-est": {
+      const plate = x.plate.toUpperCase().replace(/[^A-Z0-9]/g, ""); x.spot = normSpot(x.spot);
+      if (!S.spots.includes(x.spot)) { toast(`El estacionamiento ${x.spot} no existe. Revisa el número.`); return; }
+      const ocupa = S.parking.find((v) => !v.out && v.spot === x.spot);
+      if (ocupa) { toast(`${x.spot} está ocupado por ${ocupa.plate}. Marca su salida primero.`); return; }
+      let t = now();
+      if (f.querySelector("#e-hora").dataset.t && x.hora) { const [hh, mm] = x.hora.split(":"), d = new Date(); d.setHours(+hh, +mm, 0, 0); t = +d; if (t > now() + 5 * 60e3) t -= D; }
+      return act(() => q(sb.from("estacionamientos").insert({ patente: plate, lugar: x.spot, depto: x.depto, metodo: x.metodo, entrada: iso(t) })), `Llegada de ${plate} registrada en ${x.spot}`);
+    }
     case "f-paq": return act(() => q(sb.from("encomiendas").insert({ depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs })), "Encomienda registrada");
     case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await q(sb.from("novedades").insert({ tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos })); }, "Novedad guardada");
     case "f-rec": return act(() => q(sb.from("recados").insert({ para: x.para, descripcion: x.desc })), "Recado guardado");
@@ -474,7 +496,7 @@ async function onSubmit(e) {
       if (x.newArea && x.newArea.trim()) areas[x.newArea.trim()] = areas[x.newArea.trim()] || ["Tarea 1"];
       return act(() => q(sb.from("config").update({
         reglas: { pkgWarn: num("pkgWarn"), pkgMax: num("pkgMax"), visitHours: num("visitHours"), plateRepeat: Math.max(2, num("plateRepeat")), plateDays: num("plateDays") },
-        estacionamientos: x.spots.split(",").map((s) => s.trim()).filter(Boolean),
+        estacionamientos: Array.from({ length: Math.min(500, Math.max(1, parseInt(x.spots) || 1)) }, (_, i) => "V" + (i + 1)),
         patentes_residentes: x.resPlates.toUpperCase().split(/\s+/).map((s) => s.replace(/[^A-Z0-9]/g, "")).filter(Boolean),
         areas
       }).eq("id", 1)), "Reglas guardadas");
@@ -499,6 +521,8 @@ async function onClick(e) {
   }
   const u = me();
   switch (a) {
+    case "spot": { const sel = $("#e-spot"); if (sel) { sel.value = spotNum(b.dataset.s); spotMsg(); $("#e-form-t").scrollIntoView({ behavior: "smooth" }); setTimeout(() => $("#e-pat").focus({ preventScroll: true }), 400); } return; }
+    case "verspot": { const c = $("#c-" + id); if (c) { c.scrollIntoView({ behavior: "smooth", block: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1600); } return; }
     case "vout": return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
     case "nclose": return act(() => q(sb.from("novedades").update({ abierta: false }).eq("id", id)), "Novedad cerrada");
     case "rdone": return act(() => q(sb.from("recados").update({ entregado: true }).eq("id", id)), "Recado entregado");
@@ -514,9 +538,24 @@ async function onClick(e) {
     }
   }
 }
+function spotMsg() {
+  const i = $("#e-spot"), m = $("#e-spotmsg"); if (!i || !m) return;
+  const sp = normSpot(i.value); if (!i.value.trim()) { m.textContent = ""; m.className = "spotmsg"; return; }
+  const v = S.parking.find((x) => !x.out && x.spot === sp);
+  if (!S.spots.includes(sp)) { m.textContent = `${sp} no existe`; m.className = "spotmsg r"; }
+  else if (v) { m.textContent = `${sp} está ocupado por ${v.plate}`; m.className = "spotmsg r"; }
+  else { m.textContent = `${sp} está libre ✓`; m.className = "spotmsg g"; }
+}
 function onInput(e) {
   const t = e.target;
   suggest(t);
+  if (t.id === "e-hora") t.dataset.t = "1";
+  if (t.id === "e-spot") spotMsg();
+  if (t.id === "e-buscar") {
+    t.value = t.value.toUpperCase(); const k = t.value.replace(/[^A-Z0-9]/g, ""); let vis = 0;
+    document.querySelectorAll(".spots .spot[data-k]").forEach((c) => { const ok = !k || c.dataset.k.replace(/[^A-Z0-9 ]/g, "").split(" ").some((w) => w.startsWith(k) || (k.startsWith("V") && w === k)); c.hidden = !ok; if (ok) vis++; });
+    $("#e-nada").hidden = !!vis || !k;
+  }
   if (t.id === "e-pat") { t.value = t.value.toUpperCase(); $("#e-warn").innerHTML = plateCheck(t.value); }
   if (t.id === "i-date" && t.value) { idate = t.value; render(); }
 }
