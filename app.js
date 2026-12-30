@@ -330,7 +330,9 @@ function turnoDatos() {
 function turnoTexto(R, u) {
   const L = [`REPORTE DE TURNO · ${CFG.condominio || ""}`, `${u.name} · desde ${dt(R.start)} hasta ${dt(R.n)}`];
   if (R.shift) L.push(`Recibió de ${R.shift.entrega}. Equipos: ${R.shift.equipos || "sin dato"}${R.shift.obs ? ". " + R.shift.obs : ""}`);
-  const sec = (t, l, f) => { L.push("", `${t} (${l.length})`); l.forEach((x) => L.push("- " + f(x))); };
+  // Las secciones sin nada anotado no se escriben, para que el reporte sea corto.
+  const sec = (t, l, f) => { if (!l.length) return; L.push("", `${t} (${l.length})`); l.forEach((x) => L.push("- " + f(x))); };
+  if (![R.lleg, R.sal, R.regs, R.pin, R.pout, R.news, R.rec].some((l) => l.length)) L.push("", "Sin movimientos anotados en este turno.");
   sec("LLEGADAS DE VISITAS", R.lleg, (v) => `${hm(v.in)} ${v.plate} en ${v.spot}, depto ${v.depto}${v.metodo ? " (" + v.metodo + ")" : ""}`);
   sec("SALIDAS MARCADAS", R.sal, (v) => `${hm(v.out)} ${v.plate} (${v.spot})`);
   sec("REGISTROS DE ESTACIONAMIENTOS DE VISITA", R.regs, (r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; return `${hm(r.ts)}: ${pl(r.found.length, "auto", "autos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`; });
