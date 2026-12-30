@@ -25,21 +25,21 @@ const TABS = {
   guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"]],
   personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"]],
   externo: [["inicio", "Inicio"], ["trab", "Reportar trabajo"], ["hist", "Mis envíos"]],
-  jefatura: [["inicio", "Inicio"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Registros de estacionamientos"]],
-  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Registros de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"]]
+  jefatura: [["inicio", "Inicio"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"]],
+  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"]]
 };
 TABS.conserje = TABS.guardia;
 // Botones de la barra de abajo en el celular. El resto se abre desde Inicio.
 const BARRA = { guardia: ["inicio", "turno", "nov", "al"], conserje: ["inicio", "turno", "nov", "al"], personal: ["inicio", "rep", "avisos", "perm"], externo: ["inicio", "trab", "hist"], jefatura: ["inicio", "perm", "al", "inf"], admin: ["inicio", "usr", "perm", "al"] };
 const CORTO = { avisos: "Avisos", inf: "Informe", trab: "Reportar" };
-const EN_INICIO = { est: "Autos de visita", rondas: "Registro de autos" };
+const EN_INICIO = { est: "Autos de visita", rondas: "Flujo de autos" };
 const ICO = { inicio: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", turno: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2", nov: "M5 3h10l4 4v14H5zM9 11h6M9 15h6", al: "M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 22h4", avisos: "M4 5h16v11H10l-5 4v-4H4z",
   est: "M4 17v-5l2-6h12l2 6v5zM4 12h16M7 17v2M17 17v2", ronda: "M3 7h18v10H3zM7 12h10", paq: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8", rec: "M6 3h12v18l-6-4-6 4z", perm: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5", rep: "M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7",
   hist: "M4 4h16v5H4zM6 9v11h12V9M10 13h4", inf: "M4 20h16M7 16v-5M12 16V6M17 16v-8", per: "M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6", reg: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" };
-ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.ronda;
+ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
 const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste" };
-const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Lo que sigue pendiente", inf: "Resumen del día, listo para copiar", per: "Lo que hizo cada persona", avisos: "Enviar y leer mensajes", rondas: "Patentes anotadas por los guardias", usr: "Crear y desactivar usuarios", reg: "Plazos, tareas y estacionamientos" };
+const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Lo que sigue pendiente", inf: "Resumen del día, listo para copiar", per: "Lo que hizo cada persona", avisos: "Enviar y leer mensajes", rondas: "Qué días y a qué hora llegan", usr: "Crear y desactivar usuarios", reg: "Plazos, tareas y estacionamientos" };
 const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
 const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
 const EMPRESAS = ["Chilexpress", "Starken", "Correos de Chile", "Mercado Libre", "Blue Express", "Otra"];
@@ -50,7 +50,7 @@ const listo = CFG.url && !CFG.url.includes("TU-PROYECTO") && CFG.key && !CFG.key
 const sb = listo ? window.supabase.createClient(CFG.url, CFG.key) : null;
 
 let S = null, gente = [], cur = null, tab = null, idate = null, DAY = null, big = false, busy = false;
-let estVista = "llegadas", rondaVer = null, ronda = null;
+let estVista = "llegadas", rondaVer = null, ronda = null, flDias = 7;
 const RK = () => "relevo-ronda-" + cur;
 const guardaRonda = () => { try { ronda ? localStorage.setItem(RK(), JSON.stringify(ronda)) : localStorage.removeItem(RK()); } catch (e) {} };
 const cargaRonda = () => { try { ronda = JSON.parse(localStorage.getItem(RK()) || "null"); } catch (e) { ronda = null; } };
@@ -83,6 +83,11 @@ const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), a
 const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
 const mPerm = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), tipo: r.tipo, desde: r.desde, hasta: r.hasta || "", hora: r.hora || "", motivo: r.motivo, estado: r.estado, resp: r.respuesta || "", respBy: r.resp_por ? nm(r.resp_por) : "", respTs: ms(r.resp_ts) });
 
+// Supabase entrega hasta 1000 filas por consulta: se piden por partes hasta tenerlas todas.
+async function todas(consulta) {
+  const out = [];
+  for (let i = 0; ; i += 1000) { const r = await q(consulta().range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; }
+}
 async function load() {
   const perfiles = await q(sb.from("perfiles").select("*").order("nombre"));
   // Se arma en N y recién al final reemplaza a S: así se puede tocar la app mientras recarga,
@@ -101,7 +106,7 @@ async function load() {
   const nada = Promise.resolve([]);
   const [tu, es, en, no, re, rp, av, le, pe, ro] = await Promise.all([
     cons ? q(sb.from("turnos").select("*").gte("ts", iso(now() - 14 * D)).order("ts")) : nada,
-    cons ? q(sb.from("estacionamientos").select("*").or(`salida.is.null,entrada.gte.${hace(pd)}`).order("entrada")) : nada,
+    cons ? todas(() => sb.from("estacionamientos").select("*").or(`salida.is.null,entrada.gte.${hace(pd)}`).order("entrada").order("id")) : nada,
     cons ? q(sb.from("encomiendas").select("*").or(`retiro.is.null,llegada.gte.${hace(14)}`)) : nada,
     cons ? q(sb.from("novedades").select("*").or(`abierta.eq.true,ts.gte.${hace(14)}`)) : nada,
     cons ? q(sb.from("recados").select("*").or(`entregado.eq.false,ts.gte.${hace(14)}`)) : nada,
@@ -302,6 +307,39 @@ function rondaFila(r) {
   const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length;
   return `<button type="button" class="card rfila" data-a="rver" data-id="${r.id}"><b>${dt(r.ts)}</b> · ${esc(r.by)}<br><small>${pl(r.found.length, "auto", "autos")} · ${pr ? `<b style="color:var(--pkt)">${pr} con observaciones</b>` : "sin observaciones"} · ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}</small></button>`;
 }
+// ---------- Flujo de estacionamientos (jefatura) ----------
+const diaLargo = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
+function flujo(n) {
+  const hoy = ymd(now()), dias = Array.from({ length: n }, (_, i) => { const d = new Date(dateMs(hoy)); d.setDate(d.getDate() - (n - 1 - i)); return { d: ymd(+d), n: 0 }; });
+  const ix = Object.fromEntries(dias.map((x) => [x.d, x])), horas = Array.from({ length: 8 }, (_, i) => ({ h: i * 3, n: 0 }));
+  const l = S.parking.filter((v) => ix[ymd(v.in)]); let est = 0, con = 0;
+  l.forEach((v) => { ix[ymd(v.in)].n++; horas[Math.floor(new Date(v.in).getHours() / 3)].n++; if (v.out) { est += v.out - v.in; con++; } });
+  let c = 0, max = 0; const ini = dateMs(dias[0].d); // cuenta también los autos que ya estaban adentro; las salidas van antes que las llegadas de la misma hora
+  S.parking.filter((v) => !v.out || v.out > ini).flatMap((v) => [[Math.max(v.in, ini), 1], [v.out || Infinity, -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((e) => { c += e[1]; if (c > max) max = c; });
+  const antes = dias.slice(0, -1), prom = antes.reduce((s, x) => s + x.n, 0) / antes.length;
+  return { hoy, dias, horas, total: l.length, max, prom, est: con ? est / con / H : null };
+}
+// Barras: se tocan (o se pasa el mouse) para leer el detalle. "todos" escribe el número sobre cada barra.
+function barras(id, filas, todos) {
+  const top = Math.max(1, ...filas.map((f) => f.n)), paso = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((p) => top / p <= 3) || 1000, tope = todos ? top : Math.ceil(top / paso) * paso, alto = filas.findIndex((f) => f.n === top);
+  const eje = todos ? "" : Array.from({ length: Math.round(tope / paso) + 1 }, (_, i) => `<i style="bottom:${(i * paso / tope) * 100}%"><span>${i * paso}</span></i>`).join("");
+  return `<p class="gdet" id="${id}-det" aria-live="polite">Toca una barra para ver el detalle.</p>
+  <div class="graf${todos ? "" : " eje"}"><div class="gplot">${eje}<div class="gcols">${filas.map((f, i) => `<button type="button" data-a="gb" data-g="${id}" data-det="${esc(f.det)}" aria-label="${esc(f.det)}" class="${f.cls || ""}"><span style="height:${(f.n / tope) * 100}%">${f.n && (todos || i === alto) ? `<b>${f.n}</b>` : ""}</span></button>`).join("")}</div></div>
+  <div class="gx" aria-hidden="true">${filas.map((f) => `<span>${f.x}</span>`).join("")}</div></div>`;
+}
+function vFlujo() {
+  const mes = Math.min(30, Math.max(S.rules.plateDays || 30, 7)), n = Math.min(flDias, mes), F = flujo(n), sem = n <= 7;
+  const cab = `<h2>Flujo de estacionamientos</h2>${mes > 7 ? `<div class="seg" style="margin-top:0">${[[7, "Últimos 7 días"], [mes, `Últimos ${mes} días`]].map(([k, l]) => `<button type="button" data-a="fl" data-v="${k}" aria-current="${k === n}">${l}</button>`).join("")}</div>` : ""}`;
+  if (!F.total) return cab + '<p class="mut">No hay autos de visita anotados en estos días.</p>';
+  const md = F.dias.reduce((a, b) => (b.n > a.n ? b : a)), mh = F.horas.reduce((a, b) => (b.n > a.n ? b : a)), unico = (l, m) => l.filter((x) => x.n === m.n).length === 1, hh = (h) => p2(h) + ":00";
+  const dias = F.dias.map((x, i) => { const f = new Date(dateMs(x.d)), hoy = x.d === F.hoy; return { n: x.n, det: `${hoy ? "Hoy, hasta ahora" : diaLargo(x.d)}: ${pl(x.n, "auto", "autos")}`, cls: hoy ? "hoy" : "", x: sem ? (hoy ? "Hoy" : f.toLocaleDateString("es-CL", { weekday: "short" }).replace(".", "")) + `<small>${f.getDate()}</small>` : (n - 1 - i) % 7 === 0 ? (hoy ? "Hoy" : f.getDate() + "/" + (f.getMonth() + 1)) : "" }; });
+  const horas = F.horas.map((x) => ({ n: x.n, det: `De ${hh(x.h)} a ${hh(x.h + 3)}: ${pl(x.n, "auto", "autos")}`, x: x.h + " h" }));
+  return `${cab}<div class="big chico flu"><div><b>${F.total}</b>Autos en total</div><div><b>${F.prom.toLocaleString("es-CL", { maximumFractionDigits: 1 })}</b>Promedio por día</div><div><b>${F.max}<small> de ${S.spots.length}</small></b>Máximo a la vez</div><div><b>${F.est === null ? "—" : fmtH(F.est)}</b>Permanencia promedio</div></div>
+  <div class="card"><h3>${unico(F.dias, md) ? (md.d === F.hoy ? "Hoy es el día con más autos" : "El día con más autos fue el " + diaLargo(md.d).replace(",", "")) : "Autos por día"}</h3>${barras("gd", dias, sem)}</div>
+  <div class="card"><h3>${unico(F.horas, mh) ? `Llegan más autos entre las ${hh(mh.h)} y las ${hh(mh.h + 3)}` : "Autos según la hora de llegada"}</h3>${barras("gh", horas, true)}</div>
+  <details class="card fila"><summary><span><b>Ver los números por día</b></span></summary><table><thead><tr><th>Día</th><th>Autos</th></tr></thead><tbody>${[...F.dias].reverse().map((x) => `<tr><td>${x.d === F.hoy ? "Hoy" : diaLargo(x.d)}</td><td>${x.n}</td></tr>`).join("")}</tbody></table></details>
+  <p class="mut">Se calcula con las llegadas y salidas que anotan los guardias. El promedio no cuenta el día de hoy, porque aún no termina.</p>`;
+}
 function vRondas() {
   const l = [...(S.rondas || [])].sort((a, b) => b.ts - a.ts);
   const r = rondaVer === "ultima" ? l.find((x) => x.userId === cur) || l[0] : l.find((x) => x.id === rondaVer);
@@ -374,8 +412,8 @@ inicio() {
   const pp = boss ? pendPerm().length : S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
   const cnt = { avisos: un.length, al, perm: pp }, hola = `<h2>Hola, ${esc(u.name.split(" ")[0])}</h2>`;
   if (boss) {
-    const d = now() - D, s = S.shifts[S.shifts.length - 1], nn = S.news.filter((x) => x.ts >= d).length, nr = S.reports.filter((r) => r.ts >= d).length;
-    return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad anotada", "novedades anotadas")} · ${pl(nr, "reporte del personal", "reportes del personal")}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>
+    const d = now() - D, s = S.shifts[S.shifts.length - 1], nn = S.news.filter((x) => x.ts >= d).length, nr = S.reports.filter((r) => r.ts >= d).length, na = S.parking.filter((v) => v.in >= d).length;
+    return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad anotada", "novedades anotadas")} · ${pl(nr, "reporte del personal", "reportes del personal")}${na ? " · " + pl(na, "auto de visita", "autos de visita") : ""}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>
     <div class="tiles">${tb.map(([k, l]) => tile(k, l, DESCJ[k] || DESC[k], cnt[k])).join("")}</div>${letraBtn()}${instHTML()}`;
   }
   const reg = isTurno(u) ? tile("ronda", ronda ? "Registro en curso" : "Anotar patentes", ronda ? "Seguir anotando patentes" : "Recorrer los estacionamientos", ronda ? ronda.items.length || "•" : 0, 'data-a="estv" data-v="ronda"') : "";
@@ -453,7 +491,7 @@ est() {
   <p id="e-nada" class="mut" hidden>No hay ningún auto con esa patente o número.</p>
   <div class="spots">${ocup.map(tarjeta).join("") || '<p class="mut">No hay autos de visita estacionados.</p>'}</div>
   <h2>Últimos 7 días</h2>
-  <table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${hist.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${dt(v.in)}</td><td>${dt(v.out)}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table>`;
+  ${hist.length ? `<details class="card fila"><summary><span><b>${pl(hist.length, "auto que ya salió", "autos que ya salieron")}</b><small>Toca para ver patentes y horarios</small></span></summary><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${hist.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${dt(v.in)}</td><td>${dt(v.out)}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin salidas en estos días.</p>'}`;
 },
 paq() {
   const n = now(), pen = S.packages.filter((p) => !p.out).sort((a, b) => a.in - b.in), ret = S.packages.filter((p) => p.out).sort((a, b) => b.out - a.out).slice(0, 8), r = S.rules;
@@ -506,7 +544,7 @@ inf() {
   <div class="big"><div><b>${I.park.length}</b>Visitas en estacionamiento</div><div><b>${pin.length}</b>Encomiendas recibidas</div><div><b>${pout.length}</b>Encomiendas entregadas</div><div><b>${I.news.length}</b>Novedades</div><div><b>${I.reps.length}</b>Reportes del personal</div><div class="hot"><b>${alerts().length}</b>Alertas activas ahora</div></div>
   <h2>Turnos</h2>${I.shifts.map((s) => `<div class="card"><b>${hm(s.start)}</b> · Recibió ${esc(s.recibe)}, entregó ${esc(s.entrega)}<br><small>Guardias: ${esc(s.guards)} · Equipos: ${esc(s.equipos)}${s.obs ? " · " + esc(s.obs) : ""}</small></div>`).join("") || '<p class="mut">Sin relevos este día.</p>'}
   <h2>Novedades</h2>${I.news.map((x) => `<div class="card"><b>${hm(x.ts)} · ${esc(x.type)}</b>${x.depto ? " · depto " + esc(x.depto) : ""} ${x.open ? '<span class="badge y">Abierta</span>' : ""}<br>${esc(x.desc)}${x.accion ? `<br><small>Acción: ${esc(x.accion)}</small>` : ""}<br><small>${esc(x.by)}</small>${thumbs(x.photos)}</div>`).join("") || '<p class="mut">Sin novedades.</p>'}
-  <h2>Estacionamientos de visita</h2><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Sigue dentro"}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table>
+  <h2>Estacionamientos de visita</h2>${I.park.length ? `<details class="card fila"><summary><span><b>${pl(I.park.length, "auto de visita", "autos de visita")}</b><small>Toca para ver patentes y horarios</small></span></summary><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Sigue dentro"}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin autos de visita este día.</p>'}
   <h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}
   <h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}
   <h2>Reportes del personal</h2>${I.reps.map(repFila).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}
@@ -514,7 +552,7 @@ inf() {
   <h2>Permisos</h2>${I.perm.map((p) => permCard(p)).join("") || '<p class="mut">Sin solicitudes este día.</p>'}
   <textarea id="i-copy" hidden readonly></textarea>`;
 },
-rondas() { return vRondas(); },
+rondas() { return (rondaVer ? "" : vFlujo()) + vRondas(); },
 per() {
   const dias = {}; [...S.reports].sort((a, b) => b.ts - a.ts).forEach((r) => (dias[ymd(r.ts)] = dias[ymd(r.ts)] || []).push(r));
   return `<h2>Reportes del personal</h2><p class="mut" style="margin-top:-4px">Últimos 30 días. Toca un nombre para ver el detalle.</p>${Object.entries(dias).map(([d, l]) => `<h3 class="dia">${d === ymd(now()) ? "Hoy" : fdate(d)} <small>${pl(l.length, "reporte", "reportes")}</small></h3>${l.map(repFila).join("")}`).join("") || '<p class="mut">Aún no hay reportes.</p>'}`;
@@ -682,6 +720,10 @@ async function onSubmit(e) {
   }
 }
 
+function verBarra(b) {
+  b.parentNode.querySelectorAll(".sel").forEach((x) => x.classList.remove("sel")); b.classList.add("sel");
+  $("#" + b.dataset.g + "-det").textContent = b.dataset.det.replace(/^./, (c) => c.toUpperCase());
+}
 async function onClick(e) {
   if (!e.target.closest("#mas")) $("#mas").open = false;
   const b = e.target.closest("[data-a]"); if (!b) return;
@@ -692,6 +734,8 @@ async function onClick(e) {
   if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; render(); return; }
   if (a === "tab") { tab = b.dataset.t; if (tab === "rondas") rondaVer = null; scrollTo(0, 0); render(); return; }
   if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
+  if (a === "fl") { flDias = +b.dataset.v; render(); return; }
+  if (a === "gb") { if (!e.detail) verBarra(b); return; }
   if (a === "refresh") return act(async () => {}, "Actualizado");
   if (a === "copy") {
     const t = infText(idate || ymd(now())), ta = $("#i-copy");
@@ -789,6 +833,13 @@ async function start() {
   if (CFG.condominio) $("#condo").textContent = `La bitácora de conserjería de ${CFG.condominio}, en el celular.`;
   document.addEventListener("submit", onSubmit); document.addEventListener("click", onClick);
   document.addEventListener("input", onInput); document.addEventListener("change", onChange); document.addEventListener("focusin", onFocus);
+  document.addEventListener("focusin", (e) => { if (e.target.dataset && e.target.dataset.a === "gb") verBarra(e.target); });
+  // Se puede deslizar el dedo sobre el gráfico: elige la barra más cercana.
+  for (const ev of ["pointerdown", "pointermove"]) document.addEventListener(ev, (e) => {
+    const g = e.target.closest && e.target.closest(".gcols"); if (!g) return;
+    const r = g.getBoundingClientRect(), k = g.children, b = k[Math.min(k.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * k.length)))];
+    if (!b.classList.contains("sel")) verBarra(b);
+  });
   addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalar = e; if (!me() || tab === "inicio") render(); });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   if (!sb) { $("#lf").innerHTML = '<p><b>Falta configurar la app.</b> Abre el archivo config.js y pega la URL y la llave de tu proyecto de Supabase.</p>'; render(); return; }
