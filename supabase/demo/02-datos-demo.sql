@@ -1,0 +1,107 @@
+-- Relevo · DEMO · Registros ficticios de los últimos días.
+-- OJO: borra los registros anteriores y los vuelve a crear con fechas de hoy.
+-- Córrelo poco antes de cada demo. Se detiene si hay usuarios que no son de la demo.
+do $$
+declare
+  hoy date := (now() at time zone 'America/Santiago')::date;
+  tz text := 'America/Santiago';
+  g uuid[]; a uuid[]; j uuid[]; may uuid; com uuid;
+  gn text[]; d int; k int; t timestamptz; av uuid;
+begin
+  if (select count(*) from auth.users where raw_user_meta_data->>'demo' = 'si') <> 17
+     or exists (select 1 from public.perfiles p join auth.users u on u.id = p.id
+                where p.rol::text <> 'admin' and coalesce(u.raw_user_meta_data->>'demo','') <> 'si') then
+    raise exception 'Este no parece el proyecto de la demo. No se borró nada.';
+  end if;
+
+  select array_agg(id order by usuario), array_agg(nombre order by usuario) into g, gn from public.perfiles where usuario like 'guardia_';
+  select array_agg(id order by usuario) into a from public.perfiles where usuario like 'aseo_';
+  select array_agg(id order by usuario) into j from public.perfiles where usuario like 'jardin_';
+  select id into may from public.perfiles where usuario = 'mayordomo';
+  select id into com from public.perfiles where usuario = 'comite';
+
+  delete from public.lecturas where true;
+  delete from public.avisos where true;
+  delete from public.permisos where true;
+  delete from public.reportes where true;
+  delete from public.recados where true;
+  delete from public.novedades where true;
+  delete from public.turnos where true;
+  delete from public.rondas where true;
+  delete from public.estacionamientos where true;
+  delete from public.encomiendas where true;
+
+  -- Libro de turno: 3 cambios al día (06:00, 14:00, 22:00)
+  k := 0;
+  for d in reverse 3..0 loop
+    foreach t in array array[(hoy - d + time '06:00') at time zone tz, (hoy - d + time '14:00') at time zone tz, (hoy - d + time '22:00') at time zone tz] loop
+      if t < now() then
+        insert into public.turnos (ts, recibe, entrega, guardias, equipos, obs, por) values (t,
+          gn[(k + 1) % 7 + 1], gn[k % 7 + 1], '2 en portería',
+          '2 radios, linterna y llaves completas',
+          (array['Turno sin novedades.', 'Queda pendiente revisar el portón vehicular.', 'Se entregó la bitácora al día.'])[k % 3 + 1],
+          g[(k + 1) % 7 + 1]);
+        k := k + 1;
+      end if;
+    end loop;
+  end loop;
+
+  -- Novedades (las fotos se agregan desde la app)
+  insert into public.novedades (ts, tipo, depto, descripcion, accion, abierta, por) values
+    ((hoy - 3 + time '23:40') at time zone tz, 'Ruido molesto', '304', 'Música alta después de las 23:00.', 'Se llamó por citófono y bajaron el volumen.', false, g[1]),
+    ((hoy - 2 + time '09:15') at time zone tz, 'Mantención', null, 'Visita técnica por mantención de ascensores.', 'Se acompañó al técnico. Trabajo terminado.', false, g[2]),
+    ((hoy - 1 + time '07:20') at time zone tz, 'Daño o desperfecto', null, 'El portón vehicular cierra más lento de lo normal.', 'Se avisó al mayordomo.', true, g[3]),
+    ((hoy - 1 + time '18:05') at time zone tz, 'Seguridad', null, 'Puerta del quincho encontrada sin llave.', 'Se cerró y se revisó el sector.', false, g[4]),
+    (now() - interval '3 hours', 'Daño o desperfecto', null, 'Ampolleta quemada en la escalera del piso 2.', 'Se dejó señalizado.', true, g[5]);
+
+  insert into public.recados (ts, para, descripcion, entregado, por) values
+    ((hoy - 1 + time '16:30') at time zone tz, 'Mayordomo', 'El técnico del portón confirma visita para esta semana.', true, g[4]),
+    (now() - interval '2 hours', 'Depto 512', 'Dejaron las llaves del quincho en conserjería.', false, g[5]);
+
+  -- Reportes de aseo y jardinería
+  for d in reverse 3..1 loop
+    for k in 1..6 loop
+      insert into public.reportes (ts, area, tareas, extra, obs, por) values (
+        (hoy - d + time '16:00' + k * interval '6 minutes') at time zone tz, 'Aseo',
+        jsonb_build_array(jsonb_build_array('Hall y ascensores', 1), jsonb_build_array('Escaleras', 1),
+          jsonb_build_array('Sala de basura', case when k = 3 then 0 else 1 end), jsonb_build_array('Quincho', case when k % 2 = 0 then 1 else 0 end)),
+        case when k = 2 then 'Limpieza de vidrios de la entrada.' end,
+        case when k = 3 then 'Falta cloro para la sala de basura.' end, a[k]);
+    end loop;
+    for k in 1..2 loop
+      insert into public.reportes (ts, area, tareas, extra, obs, por) values (
+        (hoy - d + time '15:30' + k * interval '10 minutes') at time zone tz, 'Jardinería',
+        jsonb_build_array(jsonb_build_array('Riego', 1), jsonb_build_array('Corte de pasto', k - 1),
+          jsonb_build_array('Poda', 2 - k), jsonb_build_array('Recolección de hojas', 1)),
+        null, case when k = 1 and d = 1 then 'Un aspersor del jardín norte pierde agua.' end, j[k]);
+    end loop;
+  end loop;
+
+  -- Avisos de jefatura, algunos ya leídos
+  insert into public.avisos (ts, de, para, titulo, cuerpo, importante)
+    values ((hoy - 2 + time '10:00') at time zone tz, may, 'todos', 'Corte de agua programado',
+      'Mañana de 10:00 a 12:00 habrá corte de agua por mantención de bombas.', true) returning id into av;
+  insert into public.lecturas (aviso, usuario, ts)
+    select av, x, (hoy - 2 + time '15:00') at time zone tz from unnest(g[1:5] || a[1:4] || j[1:1]) x;
+  insert into public.avisos (ts, de, para, titulo, cuerpo)
+    values ((hoy - 1 + time '11:00') at time zone tz, may, 'conserjeria', 'Técnico del portón',
+      'Esta semana viene el técnico del portón. Déjenlo pasar y anoten la hora de llegada.') returning id into av;
+  insert into public.lecturas (aviso, usuario, ts)
+    select av, x, (hoy - 1 + time '15:00') at time zone tz from unnest(g[1:3]) x;
+  insert into public.avisos (ts, de, para, titulo, cuerpo)
+    values ((hoy - 1 + time '12:00') at time zone tz, com, 'personal', 'Gracias por el trabajo',
+      'El comité agradece cómo quedaron el quincho y los jardines.');
+
+  -- Permisos: uno aprobado, uno rechazado y dos pendientes
+  insert into public.permisos (ts, por, tipo, desde, hasta, hora, motivo, estado, respuesta, resp_por, resp_ts) values
+    ((hoy - 3 + time '12:00') at time zone tz, a[1], 'Hora médica', hoy + 2, null, '10:30', 'Control médico anual.', 'aprobado', 'Aprobado. Coordina con Gladys.', may, (hoy - 2 + time '09:00') at time zone tz),
+    ((hoy - 2 + time '13:00') at time zone tz, g[6], 'Cambio de turno', hoy, null, null, 'Cambio con un compañero.', 'rechazado', 'Ese día falta gente en la noche.', may, (hoy - 1 + time '09:00') at time zone tz),
+    ((hoy - 1 + time '17:00') at time zone tz, j[2], 'Día libre', hoy + 7, hoy + 8, null, 'Trámite familiar.', 'pendiente', null, null, null),
+    (now() - interval '4 hours', g[2], 'Salir antes del turno', hoy + 3, null, '20:00', 'Reunión de apoderados.', 'pendiente', null, null, null);
+end $$;
+
+select 'turnos' as tabla, count(*) from public.turnos
+union all select 'novedades', count(*) from public.novedades
+union all select 'reportes', count(*) from public.reportes
+union all select 'avisos', count(*) from public.avisos
+union all select 'permisos', count(*) from public.permisos;
