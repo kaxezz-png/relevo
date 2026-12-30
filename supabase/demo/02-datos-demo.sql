@@ -1,7 +1,17 @@
 -- Relevo · DEMO · Registros ficticios de los últimos días.
 -- OJO: borra los registros anteriores y los vuelve a crear con fechas de hoy.
--- Córrelo poco antes de cada demo. Se detiene si hay usuarios que no son de la demo.
-do $$
+-- Al ejecutarlo recarga los datos al momento y deja programada una recarga diaria
+-- a las 6:15 de Chile (5:15 en invierno, porque el reloj de la tarea usa hora UTC).
+-- Se detiene si hay usuarios que no son de la demo. Se puede ejecutar las veces que quieras.
+-- Para apagar la recarga diaria: select cron.unschedule('recarga-demo');
+
+create extension if not exists pg_cron with schema pg_catalog;
+
+-- Esquema aparte: así la función no queda disponible desde la app.
+create schema if not exists demo;
+revoke all on schema demo from public;
+
+create or replace function demo.recargar() returns void language plpgsql as $$
 declare
   hoy date := (now() at time zone 'America/Santiago')::date;
   tz text := 'America/Santiago';
@@ -99,9 +109,14 @@ begin
     ((hoy - 1 + time '17:00') at time zone tz, j[2], 'Día libre', hoy + 7, hoy + 8, null, 'Trámite familiar.', 'pendiente', null, null, null),
     (now() - interval '4 hours', g[2], 'Salir antes del turno', hoy + 3, null, '20:00', 'Reunión de apoderados.', 'pendiente', null, null, null);
 end $$;
+revoke all on function demo.recargar() from public;
+
+select demo.recargar();
+select cron.schedule('recarga-demo', '15 9 * * *', 'select demo.recargar()');
 
 select 'turnos' as tabla, count(*) from public.turnos
 union all select 'novedades', count(*) from public.novedades
 union all select 'reportes', count(*) from public.reportes
 union all select 'avisos', count(*) from public.avisos
-union all select 'permisos', count(*) from public.permisos;
+union all select 'permisos', count(*) from public.permisos
+union all select 'recarga diaria activa', count(*) from cron.job where jobname = 'recarga-demo' and active;
