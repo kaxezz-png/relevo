@@ -134,7 +134,7 @@ function alerts() {
   const since = n - r.plateDays * D, c = {};
   S.parking.filter((v) => v.in >= since).forEach((v) => (c[v.plate] = (c[v.plate] || 0) + 1));
   Object.entries(c).forEach(([p, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Estacionamiento", t: `${p} usó estacionamientos de visita ${k} veces en ${r.plateDays} días`, s: "Posible uso como estacionamiento propio. Revisar con administración." }); });
-  S.news.filter((x) => x.open).forEach((x) => a.push({ lv: "y", cat: "Novedad abierta", t: `${x.type}${x.depto ? " · depto " + x.depto : ""}: ${x.desc}`, s: `Registrada el ${dt(x.ts)}. Sigue pendiente.` }));
+  S.news.filter((x) => x.open).forEach((x) => a.push({ lv: "y", cat: "Novedad abierta", t: `${x.type}${x.depto ? " · depto " + x.depto : ""}: ${x.desc}`, s: `Registrada el ${dt(x.ts)} y sigue pendiente.` }));
   const vr = {}; (S.rondas || []).filter((x) => x.ts >= since).forEach((x) => new Set(x.found.map((i) => i.p)).forEach((pl) => (vr[pl] = (vr[pl] || 0) + 1)));
   Object.entries(vr).forEach(([pl, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Registro de estacionamientos de visita", t: `${pl} apareció en ${k} registros de estacionamiento en ${r.plateDays} días`, s: "Lo usa de forma habitual. Revisar con administración." }); });
   S.recados.filter((x) => !x.done && n - x.ts > D).forEach((x) => a.push({ lv: "y", cat: "Recado", t: `Recado para ${x.para} sin entregar hace más de un día`, s: x.desc }));
@@ -563,7 +563,7 @@ function chrome() {
   const parts = [], go = [];
   if (un) { parts.push(`${un} ${un > 1 ? "mensajes sin leer" : "mensaje sin leer"}`); go.push("avisos"); }
   if (pp) { parts.push(`${pp} ${pp > 1 ? "permisos por responder" : "permiso por responder"}`); go.push("perm"); }
-  if (isCons(u) && a.length) { parts.push(`${a.length} alertas${r ? ` (${r} graves)` : ""}`); go.push("al"); }
+  if (isCons(u) && a.length) { parts.push(`${pl(a.length, "alerta", "alertas")}${r ? ` (${pl(r, "grave", "graves")})` : ""}`); go.push("al"); }
   const g = go.find((k) => k !== tab);
   if (g && tab !== "inicio") { st.style.display = "block"; st.dataset.t = g; st.textContent = parts.join(" · ") + " · Ver"; } else st.style.display = "none";
 }
