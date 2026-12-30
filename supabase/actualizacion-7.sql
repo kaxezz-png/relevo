@@ -23,3 +23,15 @@ drop policy if exists ron_borrar on public.rondas;
 create policy ron_ver    on public.rondas for select to authenticated using (public.es_conserjeria());
 create policy ron_crear  on public.rondas for insert to authenticated with check (public.es_conserjeria() and por = auth.uid());
 create policy ron_borrar on public.rondas for delete to authenticated using (public.es_admin());
+
+-- D) Acceso de la app a las tablas (Data API). En proyectos nuevos, Supabase puede
+--    no darlo por defecto. Esto abre la tabla solo a quien inició sesión; las reglas
+--    RLS siguen decidiendo qué filas ve cada cargo. "anon" (sin sesión) queda fuera.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on
+  public.perfiles, public.config, public.turnos, public.estacionamientos, public.encomiendas,
+  public.novedades, public.recados, public.reportes, public.avisos, public.lecturas,
+  public.permisos, public.rondas
+to authenticated;
+-- La función gestionar-usuarios crea y edita perfiles con la llave secreta.
+grant select, insert, update on public.perfiles to service_role;
