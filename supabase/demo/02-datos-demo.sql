@@ -1,12 +1,23 @@
 -- Relevo · DEMO · Registros ficticios de los últimos días.
 -- OJO: borra los registros anteriores y los vuelve a crear con fechas de hoy.
--- Córrelo poco antes de cada demo. Se detiene si hay usuarios que no son de la demo.
-do $$
+-- Al ejecutarlo recarga los datos al momento y deja programada una recarga diaria
+-- a las 6:15 de Chile (5:15 en invierno, porque el reloj de la tarea usa hora UTC).
+-- Se detiene si hay usuarios que no son de la demo. Se puede ejecutar las veces que quieras.
+-- Para apagar la recarga diaria: select cron.unschedule('recarga-demo');
+
+create extension if not exists pg_cron with schema pg_catalog;
+
+-- Esquema aparte: así la función no queda disponible desde la app.
+create schema if not exists demo;
+revoke all on schema demo from public;
+
+create or replace function demo.recargar() returns void language plpgsql as $$
 declare
   hoy date := (now() at time zone 'America/Santiago')::date;
   tz text := 'America/Santiago';
   g uuid[]; a uuid[]; j uuid[]; may uuid; com uuid;
-  gn text[]; d int; k int; t timestamptz; av uuid;
+  gn text[]; d int; k int; i int; dia int; t timestamptz; av uuid;
+  letras text := 'BCDFGHJKLPRSTVWXYZ';
 begin
   if (select count(*) from auth.users where raw_user_meta_data->>'demo' = 'si') <> 17
      or exists (select 1 from public.perfiles p join auth.users u on u.id = p.id
@@ -58,6 +69,32 @@ begin
     ((hoy - 1 + time '16:30') at time zone tz, 'Mayordomo', 'El técnico del portón confirma visita para esta semana.', true, g[4]),
     (now() - interval '2 hours', 'Depto 512', 'Dejaron las llaves del quincho en conserjería.', false, g[5]);
 
+  -- Autos de visita del último mes: más movimiento de viernes a domingo y en la tarde.
+  -- Las patentes empiezan con AE: esa combinación no existe en patentes reales de cuatro letras.
+  perform setseed(0.42);
+  k := 0;
+  for d in reverse 29..0 loop
+    dia := extract(isodow from hoy - d);
+    for i in 1..((array[9, 8, 10, 11, 16, 21, 18])[dia] + floor(random() * 4)::int) loop
+      t := (hoy - d + make_interval(hours => (array[9, 10, 11, 12, 13, 13, 14, 15, 16, 17, 18, 18, 19, 19, 20, 20, 21])[1 + floor(random() * 17)::int],
+                                    mins => floor(random() * 60)::int)) at time zone tz;
+      k := k + 1;
+      if t < now() then
+        insert into public.estacionamientos (patente, lugar, depto, entrada, salida, metodo, por)
+        select 'AE' || substr(letras, k / 18 % 18 + 1, 1) || substr(letras, k % 18 + 1, 1) || (10 + k * 37 % 90),
+          'V' || (k % 60 + 1), ((1 + k * 7 % 9) * 100 + 1 + k * 5 % 12)::text, t, case when s < now() then s end,
+          case when k % 3 = 0 then 'Sin QR' else 'Con QR de invitación' end, g[k % 7 + 1]
+        from (select t + make_interval(mins => 40 + floor(random() * 180)::int) as s) x;
+      end if;
+    end loop;
+  end loop;
+  -- Dos casos para mostrar las alertas: una visita que se quedó de más y una patente que se repite.
+  insert into public.estacionamientos (patente, lugar, depto, entrada, metodo, por)
+    values ('AEMO15', 'V59', '702', now() - interval '5 hours', 'Sin QR', g[1]);
+  insert into public.estacionamientos (patente, lugar, depto, entrada, salida, metodo, por)
+    select 'AEMO47', 'V60', '304', (hoy - x + time '22:10') at time zone tz, (hoy - x + time '23:50') at time zone tz, 'Sin QR', g[2]
+    from unnest(array[23, 16, 9, 2]) x;
+
   -- Reportes de aseo y jardinería
   for d in reverse 3..1 loop
     for k in 1..6 loop
@@ -99,9 +136,15 @@ begin
     ((hoy - 1 + time '17:00') at time zone tz, j[2], 'Día libre', hoy + 7, hoy + 8, null, 'Trámite familiar.', 'pendiente', null, null, null),
     (now() - interval '4 hours', g[2], 'Salir antes del turno', hoy + 3, null, '20:00', 'Reunión de apoderados.', 'pendiente', null, null, null);
 end $$;
+revoke all on function demo.recargar() from public;
+
+select demo.recargar();
+select cron.schedule('recarga-demo', '15 9 * * *', 'select demo.recargar()');
 
 select 'turnos' as tabla, count(*) from public.turnos
 union all select 'novedades', count(*) from public.novedades
 union all select 'reportes', count(*) from public.reportes
 union all select 'avisos', count(*) from public.avisos
-union all select 'permisos', count(*) from public.permisos;
+union all select 'permisos', count(*) from public.permisos
+union all select 'autos de visita', count(*) from public.estacionamientos
+union all select 'recarga diaria activa', count(*) from cron.job where jobname = 'recarga-demo' and active;
