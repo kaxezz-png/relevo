@@ -125,6 +125,13 @@ Cambia el archivo en GitHub (*Add file › Upload files* para reemplazarlo). Los
 | No se pueden crear usuarios | Revisa que la función se llame exactamente `gestionar-usuarios`. Si da error de autorización, entra a la función y desactiva **Verify JWT** (la función ya revisa por su cuenta que seas administrador). |
 | Proyecto pausado | En el plan gratis, Supabase pausa los proyectos tras una semana sin uso. Si la usan a diario no pasa. Si pasa, entra a Supabase y toca **Restore**. |
 
+## Pantalla de Ayuda
+
+Se abre desde **Menú** > **Ayuda** o desde **Inicio**. Cada cargo ve solo las preguntas de sus pantallas, y si la abres desde una pantalla, parte con las de esa pantalla.
+
+- **Cambiar o agregar preguntas:** lista `AYUDA` en `app.js`. Si cambias el nombre de un botón, cámbialo también ahí.
+- **Horario y WhatsApp de soporte:** `soporte` en `config.js`. Ese archivo es público, así que usa un número de trabajo. Si dejas el número vacío, el botón no aparece.
+
 ## Vigilante automático
 
 `.github/workflows/vigilante.yml` revisa la demo una vez por hora desde GitHub Actions. Si algo no responde, abre un aviso (Issue) asignado al dueño del repositorio, y GitHub le manda un correo. Cuando todo vuelve a responder, cierra el aviso.
