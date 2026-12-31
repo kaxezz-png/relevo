@@ -95,6 +95,13 @@ begin
     select 'AEMO47', 'V60', '304', (hoy - x + time '22:10') at time zone tz, (hoy - x + time '23:50') at time zone tz, 'Sin QR', g[2]
     from unnest(array[23, 16, 9, 2]) x;
 
+  -- Encomiendas de la bodega: solo lo que no cabe en los lockers. La del 408 está atrasada y sale en Alertas.
+  insert into public.encomiendas (depto, empresa, ubicacion, obs, llegada, retiro, retira, por) values
+    ('408', 'Mercado Libre', 'Bodega bicicletero', 'Caja grande, no cabe en el locker.', (hoy - 4 + time '18:20') at time zone tz, null, null, g[4]),
+    ('611', 'Starken', 'Bodega bicicletero', '3 cajas, no caben en el locker.', (hoy - 1 + time '17:20') at time zone tz, null, null, g[5]),
+    ('203', 'Blue Express', 'Bodega bicicletero', 'Alfombra enrollada.', (hoy - 2 + time '12:10') at time zone tz, (hoy - 1 + time '19:45') at time zone tz, 'Paula Rivas', g[6]),
+    ('905', 'Chilexpress', 'Bodega bicicletero', 'Bicicleta en caja.', (hoy - 1 + time '11:30') at time zone tz, (hoy - 1 + time '20:30') at time zone tz, 'Tomás Vera', g[7]);
+
   -- Reportes de aseo y jardinería
   for d in reverse 3..1 loop
     for k in 1..6 loop
@@ -147,4 +154,5 @@ union all select 'reportes', count(*) from public.reportes
 union all select 'avisos', count(*) from public.avisos
 union all select 'permisos', count(*) from public.permisos
 union all select 'autos de visita', count(*) from public.estacionamientos
+union all select 'encomiendas', count(*) from public.encomiendas
 union all select 'recarga diaria activa', count(*) from cron.job where jobname = 'recarga-demo' and active;
