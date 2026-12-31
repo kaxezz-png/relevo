@@ -55,6 +55,7 @@ const RK = () => "relevo-ronda-" + cur;
 const guardaRonda = () => { try { ronda ? localStorage.setItem(RK(), JSON.stringify(ronda)) : localStorage.removeItem(RK()); } catch (e) {} };
 const cargaRonda = () => { try { ronda = JSON.parse(localStorage.getItem(RK()) || "null"); } catch (e) { ronda = null; } };
 const pend = {}, urls = {};
+let borr = {}, envio = null; // borradores por campo y formulario que se está enviando
 let instalar = null;
 
 const isBoss = (u) => u.role === "jefatura" || u.role === "admin";
@@ -70,7 +71,7 @@ const spotNum = (sp) => parseInt(String(sp).replace(/\D/g, "")) || 0;
 const normSpot = (x) => { const t = String(x || "").trim().toUpperCase().replace(/\s/g, ""); return /^\d+$/.test(t) ? "V" + parseInt(t) : t; };
 const pendPerm = () => S.permisos.filter((p) => p.estado === "pendiente");
 
-function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); }
+function toast(m, seg = 3.2) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), seg * 1000); }
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
 
 // ---------- Traducción de filas de la base de datos al formato de la app ----------
@@ -216,13 +217,13 @@ function compress(file) {
 async function upload(k) {
   const out = [];
   for (const f of pend[k] || []) {
-    const path = `${cur}/${crypto.randomUUID()}.jpg`;
-    await q(sb.storage.from("fotos").upload(path, f.blob, { contentType: "image/jpeg" }));
-    out.push(path);
+    // Si un intento falla a la mitad, las fotos que ya subieron no se suben de nuevo.
+    if (!f.path) { const path = `${cur}/${crypto.randomUUID()}.jpg`; await q(sb.storage.from("fotos").upload(path, f.blob, { contentType: "image/jpeg" })); f.path = path; }
+    out.push(f.path);
   }
-  pend[k] = [];
   return out;
 }
+function verPend(k) { const pv = $("#" + k + "-prev"); if (pv) pv.innerHTML = (pend[k] || []).map((s) => `<img src="${esc(s.url)}" alt="Foto por adjuntar">`).join(""); }
 async function fillPhotos() {
   const imgs = [...document.querySelectorAll("img[data-path]")], falta = [...new Set(imgs.map((i) => i.dataset.path).filter((p) => !urls[p]))];
   if (falta.length) {
@@ -415,7 +416,7 @@ function vAyuda() {
   const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "sinclave" ? u.role !== "admin" : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
   const ir = (k) => k ? `<button type="button" class="ghost" ${k === "est" ? 'data-a="estv" data-v="llegadas"' : `data-a="tab" data-t="${k}"`}>Ir a ${EN_INICIO[k] || tb.find((t) => t[0] === k)[1]}</button>` : "";
   return `<h2>Ayuda</h2>
-  <div class="card"><h3>Si la app no guarda o no carga</h3><ol class="pasos"><li>Revisa que tengas internet, por wifi o datos.</li><li>Toca <b>Menú</b> y luego <b>Actualizar</b>.</li><li>Si sigue igual, anota en papel con la hora.</li><li>Cuando vuelva, pásalo a Relevo y escribe la hora en que pasó.</li></ol></div>
+  <div class="card"><h3>Si la app no guarda o no carga</h3><ol class="pasos"><li>Revisa que tengas internet, por wifi o datos.</li><li>Vuelve a la pantalla e intenta guardar de nuevo. Lo que escribiste sigue ahí si no cerraste la app.</li><li>Si los datos no cargan, toca <b>Menú</b> y luego <b>Actualizar</b>.</li><li>Si sigue igual, anota en papel con la hora y pásalo a Relevo cuando vuelva.</li></ol></div>
   <h2>Preguntas comunes</h2>${l.map(([k, p, pasos], i) => `<details class="card fila"${!i && k && k === ayDe ? " open" : ""}><summary><span><b>${p}</b></span></summary><ol class="pasos">${pasos.map((x) => `<li>${x}</li>`).join("")}</ol>${ir(k)}</details>`).join("")}
   ${instHTML()}<div class="card" style="margin-top:20px"><h3>¿No encontraste la respuesta?</h3><p>${wa ? "Escribe a soporte por WhatsApp." : u.role === "admin" ? "Escribe a soporte." : "Avísale a la persona que administra Relevo en el condominio."}${sp.horario ? ` El soporte responde ${esc(sp.horario)}.` : ""}</p>${wa ? `<a class="boton" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent("Hola, necesito ayuda con Relevo. ")}">Escribir a soporte</a>` : ""}</div>`;
 }
@@ -687,22 +688,49 @@ function chrome() {
   const g = go.find((k) => k !== tab);
   if (g && tab !== "inicio") { st.style.display = "block"; st.dataset.t = g; st.textContent = parts.join(" · ") + " · Ver"; } else st.style.display = "none";
 }
+// Lo que alguien escribió y aún no envía se conserva al cambiar de pantalla, al actualizar o si falla el guardado.
+// Vive solo en la memoria: se borra al enviar, al salir o al cerrar la app.
+const BORR = ["f-turno", "f-est", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm"];
+const campos = () => BORR.flatMap((id) => { const f = $("#main #" + id); return f ? [...f.elements].filter((e) => e.id && e.type !== "file" && e.type !== "submit") : []; });
+const marca = (e) => e.type === "checkbox" || e.type === "radio";
+function guardaBorr() {
+  campos().forEach((e) => {
+    const cambio = marca(e) ? e.checked !== e.defaultChecked : e.options ? e.selectedIndex !== Math.max(0, [...e.options].findIndex((o) => o.defaultSelected)) : e.value !== e.defaultValue;
+    if (cambio) borr[e.id] = marca(e) ? e.checked : e.value; else delete borr[e.id];
+  });
+}
+function poneBorr() {
+  campos().forEach((e) => { if (e.id in borr) { if (marca(e)) e.checked = borr[e.id]; else e.value = borr[e.id]; if (e.id === "e-hora") e.dataset.t = "1"; } });
+  if ($("#e-pat")) { $("#e-warn").innerHTML = plateCheck($("#e-pat").value); spotMsg(); }
+  document.querySelectorAll("#main [data-ph]").forEach((i) => verPend(i.dataset.ph));
+}
+function limpia(f) { f.reset(); f.querySelectorAll("[data-ph]").forEach((i) => { pend[i.dataset.ph] = []; }); }
 function render() {
   const u = me();
   if (!u) { $("#login").style.display = ""; $("#app").style.display = "none"; $("#inst-login").innerHTML = instHTML(); return; }
   $("#login").style.display = "none"; $("#app").style.display = "block";
   if (!TABS[u.role].some((t) => t[0] === tab)) tab = TABS[u.role][0][0];
   chrome();
+  guardaBorr();
   $("#main").innerHTML = V[tab]();
+  poneBorr();
   fillPhotos();
 }
 
 // ---------- Acciones ----------
+// Sin fn, solo actualiza los datos.
 async function act(fn, msg) {
+  const f = envio; envio = null;
   if (busy) return; busy = true; document.body.classList.add("busy");
-  try { await fn(); await load(); if (msg) toast(msg); }
-  catch (e) { toast(!navigator.onLine ? "Sin conexión a internet. Intenta de nuevo." : "No se pudo guardar: " + (e.message || e)); }
-  finally { busy = false; document.body.classList.remove("busy"); render(); }
+  let hecho = false;
+  try { if (fn) { await fn(); hecho = true; if (f) limpia(f); } await load(); if (msg) toast(msg); }
+  catch (e) {
+    const m = e.message || String(e), red = !navigator.onLine || /fetch|network|load failed|edge function/i.test(m);
+    if (hecho) toast("Se guardó, pero no se pudo actualizar la pantalla." + (red ? " Revisa tu internet." : " " + m), 6);
+    else if (red) toast(f ? "Sin internet: no se guardó. Lo que escribiste sigue aquí." : "Sin conexión a internet. Intenta de nuevo.", 6);
+    else toast((fn ? "No se pudo guardar: " : "No se pudo actualizar: ") + m, 6);
+  }
+  finally { busy = false; document.body.classList.remove("busy"); if (hecho || !fn) render(); }
 }
 async function fn(body) {
   const { error } = await sb.functions.invoke("gestionar-usuarios", { body });
@@ -711,7 +739,7 @@ async function fn(body) {
 const fd = (f) => Object.fromEntries(new FormData(f));
 
 async function onSubmit(e) {
-  const f = e.target; e.preventDefault();
+  const f = e.target; e.preventDefault(); envio = f;
   if (f.id === "lf") {
     const x = fd(f), usr = x.user.trim().toLowerCase(), email = usr.includes("@") ? usr : usr + DOMINIO;
     $("#l-err").textContent = "Entrando…";
@@ -747,10 +775,10 @@ async function onSubmit(e) {
     case "f-paq": return act(() => q(sb.from("encomiendas").insert({ depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs })), "Encomienda registrada");
     case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await q(sb.from("novedades").insert({ tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos })); }, "Novedad guardada");
     case "f-rec": return act(() => q(sb.from("recados").insert({ para: x.para, descripcion: x.desc })), "Recado guardado");
-    case "f-rep": { const t = S.areas[u.area] || []; tab = "hist"; return act(async () => { const fotos = await upload("r-foto"); await q(sb.from("reportes").insert({ area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos })); }, "Reporte enviado a la jefatura"); }
+    case "f-rep": { const t = S.areas[u.area] || []; return act(async () => { const fotos = await upload("r-foto"); await q(sb.from("reportes").insert({ area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos })); tab = "hist"; }, "Reporte enviado a la jefatura"); }
     case "f-av": { const boss = isBoss(u); return act(() => q(sb.from("avisos").insert({ para: boss ? x.to : "jefatura", titulo: boss ? x.title : "Mensaje de " + u.name, cuerpo: x.body, importante: !!x.important })), "Mensaje enviado"); }
     case "f-perm": return act(() => q(sb.from("permisos").insert({ tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo })), "Solicitud enviada. Te avisaremos cuando la jefatura responda.");
-    case "f-trab": { tab = "hist"; return act(async () => { const fotos = await upload("t-foto"); await q(sb.from("reportes").insert({ area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, fotos })); await q(sb.from("avisos").insert({ para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nQueda pendiente: " + x.pend : ""}${fotos.length ? `\nAdjuntó ${pl(fotos.length, "foto", "fotos")}; están en Reportes del personal.` : ""}` })); }, "Trabajo enviado a la jefatura"); }
+    case "f-trab": { return act(async () => { const fotos = await upload("t-foto"); if (!f.dataset.rep) { await q(sb.from("reportes").insert({ area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, fotos })); f.dataset.rep = "1"; } await q(sb.from("avisos").insert({ para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nQueda pendiente: " + x.pend : ""}${fotos.length ? `\nAdjuntó ${pl(fotos.length, "foto", "fotos")}; están en Reportes del personal.` : ""}` })); tab = "hist"; }, "Trabajo enviado a la jefatura"); }
     case "f-usr": return act(() => fn({ accion: "crear", nombre: x.name, usuario: x.user, clave: x.pass, rol: x.role, area: x.area, empresa: x.empresa, vence: x.vence }), "Usuario creado");
     case "f-reg": {
       const num = (k) => Math.max(1, parseInt(x[k]) || 1), areas = {};
@@ -771,18 +799,19 @@ function verBarra(b) {
   $("#" + b.dataset.g + "-det").textContent = b.dataset.det.replace(/^./, (c) => c.toUpperCase());
 }
 async function onClick(e) {
+  envio = null;
   if (!e.target.closest("#mas")) $("#mas").open = false;
   const b = e.target.closest("[data-a]"); if (!b) return;
   const a = b.dataset.a, id = b.dataset.id;
   if (b.closest("#mas")) $("#mas").open = false;
   if (a === "sug") { pickSug(b); return; }
   if (a === "install") { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; render(); } return; }
-  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; render(); return; }
+  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; $("#main").innerHTML = ""; borr = {}; Object.keys(pend).forEach((k) => delete pend[k]); render(); return; }
   if (a === "tab") { if (b.dataset.t === "ayuda" && tab !== "ayuda") ayDe = tab; tab = b.dataset.t; if (tab === "rondas") rondaVer = null; scrollTo(0, 0); render(); return; }
   if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
   if (a === "fl") { flDias = +b.dataset.v; render(); return; }
   if (a === "gb") { if (!e.detail) verBarra(b); return; }
-  if (a === "refresh") return act(async () => {}, "Actualizado");
+  if (a === "refresh") return act(null, "Actualizado");
   if (a === "copy") {
     const t = infText(idate || ymd(now())), ta = $("#i-copy");
     try { await navigator.clipboard.writeText(t); toast("Informe copiado: pégalo en un correo o WhatsApp"); }
@@ -869,8 +898,7 @@ async function onChange(e) {
   const k = t.dataset.ph; if (!k || !t.files) return;
   pend[k] = pend[k] || [];
   for (const f of t.files) { const s = await compress(f); if (s) pend[k].push(s); }
-  t.value = ""; const pv = $("#" + k + "-prev");
-  if (pv) pv.innerHTML = pend[k].map((s) => `<img src="${esc(s.url)}" alt="Foto por adjuntar">`).join("");
+  t.value = ""; verPend(k);
 }
 
 // ---------- Arranque ----------
