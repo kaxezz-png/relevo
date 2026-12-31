@@ -1,0 +1,83 @@
+# Vigilante de Relevo: revisa que la demo responda y avisa al dueño del repositorio si algo falla.
+# - Si algo falla, abre un aviso (Issue) asignado al dueño: GitHub le manda un correo.
+# - Mientras siga fallando no repite avisos. Cuando vuelve a responder, lo cierra y llega otro correo.
+# - Para probarlo: pestaña Actions > Vigilante > Run workflow > marcar "Simulacro".
+# La clave de abajo es la pública de la app (la misma de demo/config.js). Aquí no van claves secretas.
+name: Vigilante
+
+on:
+  schedule:
+    - cron: "23 * * * *" # una vez por hora, en el minuto 23
+  workflow_dispatch:
+    inputs:
+      simulacro:
+        description: "Simulacro: fingir una caída para probar el aviso"
+        type: boolean
+        default: false
+
+permissions:
+  issues: write # solo puede abrir y cerrar avisos
+
+concurrency: vigilante
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Revisar y avisar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DUENO: ${{ github.repository_owner }}
+          SIMULACRO: ${{ inputs.simulacro }}
+          CORRIDA: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PAGINA: https://kaxezz-png.github.io/relevo
+          BASE: https://ocjghgxdqzwlgmfavpkr.supabase.co
+          CLAVE_PUBLICA: sb_publishable_qNqmgvaz8NXHuhBkVMSbBw_xoYz5JyL
+          TITULO: "Vigilante: Relevo no responde bien"
+        run: |
+          fallas=""
+
+          # revisar NOMBRE DIRECCIÓN TEXTO: la respuesta debe traer ese texto. Prueba 3 veces antes de dar por caído.
+          revisar() {
+            local r="" i
+            for i in 1 2 3; do
+              r=$(curl -sS -m 15 -H "apikey: $CLAVE_PUBLICA" "$2" 2>&1 || true)
+              if grep -qF -- "$3" <<<"$r"; then echo "✅ $1"; return; fi
+              [ "$i" = 3 ] || sleep "${ESPERA:-20}"
+            done
+            echo "❌ $1"
+            echo "   respuesta: $(head -c 200 <<<"$r" | tr '\n' ' ')"
+            fallas="${fallas}- $1"$'\n'
+          }
+
+          if [ "$SIMULACRO" = "true" ]; then
+            revisar "Simulacro (esta dirección no existe a propósito)" "$PAGINA/no-existe" "Relevo funcionando"
+          fi
+          revisar "La página de la demo" "$PAGINA/demo/" "Relevo"
+          revisar "El programa de la app (app.js)" "$PAGINA/app.js" "function"
+          revisar "La página de presentación" "$PAGINA/presentacion/" "Relevo"
+          revisar "El ingreso con usuario y clave (Supabase)" "$BASE/auth/v1/health" "GoTrue"
+          # Sin iniciar sesión, la base debe responder "permiso denegado" (42501): prueba que está viva y cerrada.
+          revisar "La base de datos (Supabase)" "$BASE/rest/v1/turnos?select=id&limit=1" "42501"
+
+          abierto=$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '[.[] | select(.title == env.TITULO)][0].number // empty')
+
+          if [ -n "$fallas" ] && [ -z "$abierto" ]; then
+            gh issue create --repo "$REPO" --title "$TITULO" --assignee "$DUENO" --body "@$DUENO esto no respondió bien después de 3 intentos:
+
+          $fallas
+          **Qué revisar**
+          1. Abre la [demo]($PAGINA/demo/). Si no carga, mira [el estado de GitHub](https://www.githubstatus.com).
+          2. Si carga pero no deja entrar, abre [Supabase](https://supabase.com/dashboard/projects): el proyecto puede estar en pausa y se reactiva con un botón. También puedes mirar [el estado de Supabase](https://status.supabase.com).
+
+          Este aviso se cierra solo cuando todo vuelva a responder. [Ver el detalle de la revisión]($CORRIDA)."
+          elif [ -n "$fallas" ]; then
+            echo "Sigue fallando. El aviso #$abierto ya está abierto, no se repite."
+          elif [ -n "$abierto" ]; then
+            gh issue close "$abierto" --repo "$REPO" --comment "✅ Todo volvió a responder. [Ver la revisión]($CORRIDA)."
+          else
+            echo "Todo bien. No hay nada que avisar."
+          fi

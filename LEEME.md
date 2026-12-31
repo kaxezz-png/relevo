@@ -125,6 +125,14 @@ Cambia el archivo en GitHub (*Add file › Upload files* para reemplazarlo). Los
 | No se pueden crear usuarios | Revisa que la función se llame exactamente `gestionar-usuarios`. Si da error de autorización, entra a la función y desactiva **Verify JWT** (la función ya revisa por su cuenta que seas administrador). |
 | Proyecto pausado | En el plan gratis, Supabase pausa los proyectos tras una semana sin uso. Si la usan a diario no pasa. Si pasa, entra a Supabase y toca **Restore**. |
 
+## Vigilante automático
+
+`.github/workflows/vigilante.yml` revisa la demo una vez por hora desde GitHub Actions. Si algo no responde, abre un aviso (Issue) asignado al dueño del repositorio, y GitHub le manda un correo. Cuando todo vuelve a responder, cierra el aviso.
+
+- **Probarlo:** pestaña **Actions** > **Vigilante** > **Run workflow** > marca **Simulacro**. Después córrelo de nuevo sin marcarlo para que el aviso se cierre.
+- **Vigilar la app real:** cambia `PAGINA`, `BASE` y `CLAVE_PUBLICA` en ese archivo. Nunca pongas ahí la clave `sb_secret_`.
+- Si el repositorio pasa 60 días sin cambios, GitHub apaga el horario. Se vuelve a encender en **Actions** > **Vigilante** > **Enable workflow**.
+
 ## Límites del plan gratis de Supabase
 
 500 MB de base de datos y 1 GB para fotos. La app comprime cada foto a unos 100–200 KB, así que caben miles.
