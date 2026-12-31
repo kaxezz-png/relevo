@@ -7,7 +7,7 @@ name: Vigilante
 
 on:
   schedule:
-    - cron: "23 * * * *" # una vez por hora, en el minuto 23
+    - cron: "41 * * * *" # una vez por hora, en el minuto 23
   workflow_dispatch:
     inputs:
       simulacro:
