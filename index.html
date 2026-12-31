@@ -148,7 +148,7 @@ main{padding-bottom:max(60px,env(safe-area-inset-bottom))}
 .hoy p{margin:0 0 10px;font-weight:600}.hoy p:last-child{margin:0}
 .dia{font-size:18px;margin:20px 0 8px}
 .dia::first-letter{text-transform:uppercase}
-.fila{padding:0;margin-bottom:8px}
+.fila{padding:0;margin-bottom:8px}.fila[open]{padding-bottom:1px}
 .fila summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 16px;cursor:pointer;list-style:none}
 .fila summary::-webkit-details-marker{display:none}
 .fila summary>span:first-child{flex:1}.fila summary small{display:block}
@@ -193,6 +193,11 @@ main{padding-bottom:max(60px,env(safe-area-inset-bottom))}
 .gx{display:flex;margin-top:6px;font-size:12px;line-height:1.3;color:var(--mut);text-align:center}
 .gx span{flex:1 1 0;display:flex;flex-direction:column;align-items:center;white-space:nowrap}.gx small{font-size:12px}
 .big.flu{margin:12px 0}.big.flu div{background:var(--card)}.big.flu b small{font:600 14px Inter,system-ui,sans-serif}
+/* Ayuda */
+.pasos{padding-left:22px}.pasos li{margin-bottom:6px}h3+.pasos{margin:10px 0 0}
+.tel{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tel a{flex:1 1 120px;min-width:max-content;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none}
+.boton{display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:10px;background:var(--pk);color:#fff;font-weight:600;text-decoration:none}
 html[data-big] .gdet,html[data-big] .card h3{font-size:20px}html[data-big] .gx,html[data-big] .gx small,html[data-big] .gplot i span{font-size:14px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -237,7 +242,7 @@ html[data-big] .gdet,html[data-big] .card h3{font-size:20px}html[data-big] .gx,h
   <header>
     <div class="top">
       <div><h1>Relevo</h1><div id="who"></div></div>
-      <details id="mas"><summary>Menú</summary><div><button type="button" data-a="refresh">Actualizar</button><button type="button" data-a="big" id="bigb">Letra grande</button><button type="button" data-a="logout">Salir</button></div></details>
+      <details id="mas"><summary>Menú</summary><div><button type="button" data-a="tab" data-t="ayuda">Ayuda</button><button type="button" data-a="refresh">Actualizar</button><button type="button" data-a="big" id="bigb">Letra grande</button><button type="button" data-a="logout">Salir</button></div></details>
     </div>
     <button type="button" id="strip" data-a="tab"></button>
     <nav class="tabs" id="tabs"></nav>

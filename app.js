@@ -22,11 +22,11 @@ const fdate = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { weekday: 
 
 const ROLES = { admin: "Administrador", jefatura: "Jefatura", conserje: "Conserje", guardia: "Guardia", personal: "Personal de áreas", externo: "Personal externo" };
 const TABS = {
-  guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"]],
-  personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"]],
-  externo: [["inicio", "Inicio"], ["trab", "Reportar trabajo"], ["hist", "Mis envíos"]],
-  jefatura: [["inicio", "Inicio"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"]],
-  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"]]
+  guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"], ["ayuda", "Ayuda"]],
+  personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"], ["ayuda", "Ayuda"]],
+  externo: [["inicio", "Inicio"], ["trab", "Reportar trabajo"], ["hist", "Mis envíos"], ["ayuda", "Ayuda"]],
+  jefatura: [["inicio", "Inicio"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"], ["ayuda", "Ayuda"]],
+  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["ayuda", "Ayuda"]]
 };
 TABS.conserje = TABS.guardia;
 // Botones de la barra de abajo en el celular. El resto se abre desde Inicio.
@@ -36,9 +36,9 @@ const EN_INICIO = { est: "Autos de visita", rondas: "Flujo de autos" };
 const ICO = { inicio: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", turno: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2", nov: "M5 3h10l4 4v14H5zM9 11h6M9 15h6", al: "M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 22h4", avisos: "M4 5h16v11H10l-5 4v-4H4z",
   est: "M4 17v-5l2-6h12l2 6v5zM4 12h16M7 17v2M17 17v2", ronda: "M3 7h18v10H3zM7 12h10", paq: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8", rec: "M6 3h12v18l-6-4-6 4z", perm: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5", rep: "M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7",
   hist: "M4 4h16v5H4zM6 9v11h12V9M10 13h4", inf: "M4 20h16M7 16v-5M12 16V6M17 16v-8", per: "M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6", reg: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" };
-ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
+ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
-const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste" };
+const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste", ayuda: "Cómo se usa y qué hacer si falla" };
 const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Lo que sigue pendiente", inf: "Resumen del día, listo para copiar", per: "Lo que hizo cada persona", avisos: "Enviar y leer mensajes", rondas: "Qué días y a qué hora llegan", usr: "Crear y desactivar usuarios", reg: "Plazos, tareas y estacionamientos" };
 const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
 const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
@@ -50,7 +50,7 @@ const listo = CFG.url && !CFG.url.includes("TU-PROYECTO") && CFG.key && !CFG.key
 const sb = listo ? window.supabase.createClient(CFG.url, CFG.key) : null;
 
 let S = null, gente = [], cur = null, tab = null, idate = null, DAY = null, big = false, busy = false;
-let estVista = "llegadas", rondaVer = null, ronda = null, flDias = 7;
+let estVista = "llegadas", rondaVer = null, ronda = null, flDias = 7, ayDe = "";
 const RK = () => "relevo-ronda-" + cur;
 const guardaRonda = () => { try { ronda ? localStorage.setItem(RK(), JSON.stringify(ronda)) : localStorage.removeItem(RK()); } catch (e) {} };
 const cargaRonda = () => { try { ronda = JSON.parse(localStorage.getItem(RK()) || "null"); } catch (e) { ronda = null; } };
@@ -375,6 +375,52 @@ function rondaAgrega(sp, pl) {
   guardaRonda(); render(); setTimeout(() => { const f = $("#rd-spot"); if (f) f.focus(); }, 50);
 }
 
+// ---------- Ayuda ----------
+// [pantalla, pregunta, pasos, para quién]. Cada persona ve solo las preguntas de sus pantallas.
+// "jefe" es jefatura y administrador; "equipo" es el resto; "sinclave", quien no puede cambiar claves. Sin pantalla, la ven todos.
+const AYUDA = [
+  ["turno", "¿Cómo recibo el turno?", ["Baja hasta Registrar relevo de turno.", "Escribe quién entrega y cómo están los equipos.", "Toca Guardar relevo."]],
+  ["turno", "¿Cómo termino mi turno?", ["Toca Terminar turno y enviar reporte a la jefatura.", "La app junta lo que anotaste y lo envía. No tienes que escribirlo de nuevo."]],
+  ["nov", "¿Cómo anoto algo que pasó?", ["Elige el tipo de novedad.", "Escribe qué pasó y qué se hizo. Puedes agregar fotos.", "Si queda algo por resolver, marca Dejar abierta para el siguiente turno.", "Toca Guardar novedad."]],
+  ["nov", "¿Cómo cierro una novedad pendiente?", ["Búscala en Últimas novedades.", "Cuando esté resuelta, toca Cerrar. También deja de salir en Alertas."]],
+  ["est", "Llega una visita en auto, ¿qué hago?", ["Escribe la patente. Si sale un aviso de color, léelo antes de seguir.", "Escribe el número de estacionamiento y el depto.", "Marca si entró con QR o sin QR.", "Toca Registrar llegada."]],
+  ["est", "¿Cómo marco que un auto se fue?", ["Busca la patente en Autos estacionados ahora.", "Toca Marcar salida."]],
+  ["est", "¿Cómo hago el recorrido de patentes?", ["Toca Registro de estacionamiento y luego Empezar registro.", "Anota el número del lugar y la patente de cada auto.", "Al final toca Terminar y enviar reporte a la jefatura."]],
+  ["paq", "¿Cómo registro una encomienda?", ["Escribe el depto y elige la empresa y el lugar donde queda guardada.", "Si son varias cajas, anótalo en Observación.", "Toca Registrar encomienda."]],
+  ["paq", "Vienen a retirar una encomienda, ¿qué hago?", ["Búscala en Pendientes de retiro.", "Escribe quién la retira y toca Entregado."]],
+  ["rec", "¿Cómo dejo un recado?", ["Escribe para quién es y qué hay que decirle.", "Toca Guardar recado.", "Cuando se lo digas a la persona, toca Entregado."]],
+  ["rep", "¿Cómo envío mi reporte del día?", ["Marca las tareas que hiciste.", "Si faltó algo o necesitas materiales, escríbelo en Observaciones.", "Agrega fotos si quieres y toca Enviar a la jefatura."]],
+  ["trab", "¿Cómo reporto mi trabajo?", ["Escribe dónde trabajaste y qué hiciste.", "Si quedó algo pendiente, anótalo.", "Agrega fotos si quieres y toca Enviar a la jefatura."]],
+  ["hist", "¿Cómo sé si mi reporte se envió?", ["Abre Mis envíos. Si aparece ahí, la jefatura ya lo puede leer."]],
+  ["perm", "¿Cómo pido un permiso?", ["Elige qué necesitas y el día.", "Escribe el motivo, sin diagnósticos ni detalles de salud.", "Toca Enviar solicitud a la jefatura.", "La respuesta te llega en Avisos y mensajes."], "equipo"],
+  ["perm", "¿Cómo respondo una solicitud de permiso?", ["Léela y, si quieres, escribe un comentario.", "Toca Aprobar o Rechazar. La persona recibe un mensaje con la respuesta."], "jefe"],
+  ["avisos", "¿Cómo le escribo a la jefatura?", ["Baja hasta Escribir a la jefatura.", "Escribe tu mensaje y toca Enviar."], "equipo"],
+  ["avisos", "¿Cómo aviso que leí un mensaje?", ["Toca Entendido, ya lo leí. La jefatura ve quién lo leyó."], "equipo"],
+  ["avisos", "¿Cómo envío un aviso?", ["Elige para quién es y escribe el título y el mensaje.", "Si no puede esperar, marca la opción Marcar como importante.", "Toca Enviar. Debajo del aviso verás quién ya lo leyó."], "jefe"],
+  ["al", "¿Qué hago con una alerta?", ["Parte por las graves, que salen primero.", "Resuelve la causa: marca la salida del auto, entrega el paquete o cierra la novedad.", "La alerta se va sola. La de patente repetida sigue varios días, para que la vea la jefatura."], "equipo"],
+  ["al", "¿Qué significan las alertas?", ["Avisan de algo que pasó el límite o sigue pendiente: paquetes sin retirar, autos que se quedaron de más o novedades abiertas.", "Se van solas cuando conserjería lo resuelve. La de patente repetida sigue varios días."], "jefe"],
+  ["inf", "¿Cómo envío el informe del día?", ["Elige el día.", "Toca Copiar informe y pégalo en un correo o en WhatsApp."]],
+  ["per", "¿Dónde veo lo que hizo cada persona?", ["Abre Reportes del personal.", "Toca un nombre para ver sus tareas, observaciones y fotos."]],
+  ["rondas", "¿Cómo leo el gráfico de autos?", ["Cada barra es un día o un horario.", "Toca una barra para ver el número exacto."]],
+  ["usr", "Alguien olvidó su clave, ¿qué hago?", ["Busca a la persona y abre Cambiar clave.", "Escribe una nueva, de 8 caracteres o más, y toca Guardar.", "Entrégale la clave en persona."]],
+  ["usr", "Alguien dejó de trabajar, ¿qué hago?", ["Busca a la persona y toca Desactivar el mismo día.", "Ya no podrá entrar, pero lo que anotó se mantiene."]],
+  ["usr", "¿Cómo agrego a alguien nuevo?", ["Baja hasta Agregar usuario y completa los datos.", "Elige bien el cargo: de eso depende lo que podrá ver.", "Toca Crear usuario."]],
+  ["reg", "¿Cómo cambio los límites y las tareas?", ["Ajusta los días de paquetes, las horas de visita, las patentes de residentes o las tareas de cada área.", "Toca Guardar reglas."]],
+  ["", "Me equivoqué al anotar algo, ¿cómo lo corrijo?", ["Lo guardado no se edita, para que el registro sea confiable.", "Anota de nuevo lo correcto y explica qué estás corrigiendo."], "equipo"],
+  ["", "La letra se ve muy chica", ["Toca Menú, arriba a la derecha.", "Elige Letra grande."]],
+  ["", "Olvidé mi clave o quiero cambiarla", ["Pídele una nueva a la persona que administra Relevo en el condominio."], "sinclave"]
+];
+function vAyuda() {
+  const u = me(), boss = isBoss(u), tb = TABS[u.role], tiene = (k) => tb.some((t) => t[0] === k), sp = CFG.soporte || {}, wa = String(sp.whatsapp || "").replace(/\D/g, "");
+  const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "sinclave" ? u.role !== "admin" : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
+  const ir = (k) => k ? `<button type="button" class="ghost" ${k === "est" ? 'data-a="estv" data-v="llegadas"' : `data-a="tab" data-t="${k}"`}>Ir a ${EN_INICIO[k] || tb.find((t) => t[0] === k)[1]}</button>` : "";
+  return `<h2>Ayuda</h2>
+  <div class="card al r"><b>En una emergencia, llama primero</b><p class="tel"><a href="tel:131">Ambulancia <b>131</b></a><a href="tel:132">Bomberos <b>132</b></a><a href="tel:133">Carabineros <b>133</b></a></p><small>Relevo no llama a emergencias.${tiene("nov") ? " Después, anótalo en Novedades." : ""}</small></div>
+  <div class="card"><h3>Si la app no guarda o no carga</h3><ol class="pasos"><li>Revisa que tengas internet, por wifi o datos.</li><li>Toca <b>Menú</b> y luego <b>Actualizar</b>.</li><li>Si sigue igual, anota en papel con la hora.</li><li>Cuando vuelva, pásalo a Relevo y escribe la hora en que pasó.</li></ol></div>
+  <h2>Preguntas comunes</h2>${l.map(([k, p, pasos], i) => `<details class="card fila"${!i && k && k === ayDe ? " open" : ""}><summary><span><b>${p}</b></span></summary><ol class="pasos">${pasos.map((x) => `<li>${x}</li>`).join("")}</ol>${ir(k)}</details>`).join("")}
+  ${instHTML()}<div class="card" style="margin-top:20px"><h3>¿No encontraste la respuesta?</h3><p>${wa ? "Escribe a soporte por WhatsApp." : u.role === "admin" ? "Escribe a soporte." : "Avísale a la persona que administra Relevo en el condominio."}${sp.horario ? ` El soporte responde ${esc(sp.horario)}.` : ""}</p>${wa ? `<a class="boton" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent("Hola, necesito ayuda con Relevo. ")}">Escribir a soporte</a>` : ""}</div>`;
+}
+
 // ---------- Reporte de fin de turno ----------
 function turnoDatos() {
   const n = now(), last = S.shifts[S.shifts.length - 1];
@@ -552,6 +598,7 @@ inf() {
   <h2>Permisos</h2>${I.perm.map((p) => permCard(p)).join("") || '<p class="mut">Sin solicitudes este día.</p>'}
   <textarea id="i-copy" hidden readonly></textarea>`;
 },
+ayuda: vAyuda,
 rondas() { return (rondaVer ? "" : vFlujo()) + vRondas(); },
 per() {
   const dias = {}; [...S.reports].sort((a, b) => b.ts - a.ts).forEach((r) => (dias[ymd(r.ts)] = dias[ymd(r.ts)] || []).push(r));
@@ -732,7 +779,7 @@ async function onClick(e) {
   if (a === "sug") { pickSug(b); return; }
   if (a === "install") { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; render(); } return; }
   if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; render(); return; }
-  if (a === "tab") { tab = b.dataset.t; if (tab === "rondas") rondaVer = null; scrollTo(0, 0); render(); return; }
+  if (a === "tab") { if (b.dataset.t === "ayuda" && tab !== "ayuda") ayDe = tab; tab = b.dataset.t; if (tab === "rondas") rondaVer = null; scrollTo(0, 0); render(); return; }
   if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
   if (a === "fl") { flDias = +b.dataset.v; render(); return; }
   if (a === "gb") { if (!e.detail) verBarra(b); return; }
