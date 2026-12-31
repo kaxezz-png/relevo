@@ -47,7 +47,14 @@ const TIPOS_NOV = ["Ruido molesto", "Daño o desperfecto", "Seguridad", "Mantenc
 
 // ---------- Conexión ----------
 const listo = CFG.url && !CFG.url.includes("TU-PROYECTO") && CFG.key && !CFG.key.includes("PEGA-AQUI");
-const sb = listo ? window.supabase.createClient(CFG.url, CFG.key) : null;
+// Con mala señal una petición puede quedar colgada: se corta a los 20 segundos (las fotos, a los 60).
+const conPlazo = (u, o = {}) => {
+  const c = new AbortController(), s = o.signal; setTimeout(() => c.abort(), String(u).includes("/storage/") ? 60000 : 20000);
+  if (s) { if (s.aborted) c.abort(); else s.addEventListener("abort", () => c.abort()); }
+  return fetch(u, { ...o, signal: c.signal });
+};
+const sb = listo ? window.supabase.createClient(CFG.url, CFG.key, { global: { fetch: conPlazo } }) : null;
+const lenta = (e) => /abort/i.test(e.message || e), sinRed = (e) => !navigator.onLine || /fetch|network|load failed|edge function/i.test(e.message || e);
 
 let S = null, gente = [], cur = null, tab = null, idate = null, DAY = null, big = false, busy = false;
 let estVista = "llegadas", rondaVer = null, ronda = null, flDias = 7, ayDe = "";
@@ -73,6 +80,15 @@ const pendPerm = () => S.permisos.filter((p) => p.estado === "pendiente");
 
 function toast(m, seg = 3.2) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), seg * 1000); }
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+// Cada envío lleva su propio id. Si se reintenta algo que sí había llegado, la base lo rechaza por repetido y no queda doble.
+// El mismo contenido usa el mismo id hasta que se confirma. "k" lo identifica cuando el contenido incluye la hora.
+let envios = {};
+const unaVez = async (p) => { const { error } = await p; if (error && !(error.code === "23505" && /_pkey/.test(error.message))) throw error; };
+async function nuevo(tabla, fila, k = JSON.stringify(fila)) {
+  const x = envios[tabla + k], v = x && now() - x.t < 15 * 60e3 ? x : (envios[tabla + k] = { id: crypto.randomUUID(), t: now() });
+  await unaVez(sb.from(tabla).insert({ id: v.id, ...fila }));
+  return v.id;
+}
 
 // ---------- Traducción de filas de la base de datos al formato de la app ----------
 const mShift = (r) => ({ id: r.id, start: ms(r.ts), recibe: r.recibe, entrega: r.entrega, guards: r.guardias || "", equipos: r.equipos || "", obs: r.obs || "" });
@@ -722,15 +738,21 @@ function render() {
 async function act(fn, msg) {
   const f = envio; envio = null;
   if (busy) return; busy = true; document.body.classList.add("busy");
-  let hecho = false;
-  try { if (fn) { await fn(); hecho = true; if (f) limpia(f); } await load(); if (msg) toast(msg); }
+  let hecho = false; const sigue = lento(fn ? "Guardando…" : "Actualizando…");
+  try { if (fn) { await fn(); hecho = true; envios = {}; if (f) limpia(f); sigue(); toast(msg, 60); } await load(); sigue(); toast(msg); }
   catch (e) {
-    const m = e.message || String(e), red = !navigator.onLine || /fetch|network|load failed|edge function/i.test(m);
-    if (hecho) toast("Se guardó, pero no se pudo actualizar la pantalla." + (red ? " Revisa tu internet." : " " + m), 6);
-    else if (red) toast(f ? "Sin internet: no se guardó. Lo que escribiste sigue aquí." : "Sin conexión a internet. Intenta de nuevo.", 6);
-    else toast((fn ? "No se pudo guardar: " : "No se pudo actualizar: ") + m, 6);
+    sigue(); const aqui = f ? " Lo que escribiste sigue aquí." : "";
+    if (hecho) toast("Se guardó, pero no se pudo actualizar la pantalla. " + (sinRed(e) || lenta(e) ? "Revisa tu internet." : e.message || e), 6);
+    else if (lenta(e)) toast(fn ? `La señal está muy lenta y no sabemos si se guardó.${aqui} Intenta de nuevo: no quedará doble.` : "La señal está muy lenta. Intenta de nuevo.", 8);
+    else if (sinRed(e)) toast(fn ? "Sin internet: no se guardó." + (aqui || " Intenta de nuevo.") : "Sin internet. Intenta de nuevo.", 6);
+    else toast((fn ? "No se pudo guardar: " : "No se pudo actualizar: ") + (e.message || e), 6);
   }
   finally { busy = false; document.body.classList.remove("busy"); if (hecho || !fn) render(); }
+}
+// Avisa si algo demora, para que la pantalla opaca no parezca pegada. Devuelve cómo dejar de avisar.
+function lento(m) {
+  const a = [setTimeout(() => toast(m, 60), 500), setTimeout(() => toast(m + " La señal está lenta, espera un poco.", 60), 6000)];
+  return () => a.forEach(clearTimeout);
 }
 async function fn(body) {
   const { error } = await sb.functions.invoke("gestionar-usuarios", { body });
@@ -738,16 +760,32 @@ async function fn(body) {
 }
 const fd = (f) => Object.fromEntries(new FormData(f));
 
+// Motivo por el que no se pudo entrar. No dice si falló el usuario o la clave, para no ayudar a quien quiera adivinar.
+function porQue(e) {
+  if (e.code === "invalid_credentials" || e.status === 400) return "Usuario o clave incorrectos. " + ($("#l-ver").checked ? "Revisa lo que escribiste." : "Marca Mostrar clave para revisar lo que escribiste.");
+  if (e.status === 429) return "Demasiados intentos seguidos. Espera unos minutos y prueba de nuevo.";
+  if (lenta(e)) return "La señal está muy lenta. Intenta de nuevo.";
+  if (sinRed(e)) return "Sin internet. Revisa la conexión y vuelve a intentar.";
+  return e.name && e.name.startsWith("Auth") ? "No se pudo entrar en este momento. Intenta de nuevo en un rato." : e.message || String(e);
+}
+// Cierra el teclado del celular, que tapa el aviso.
+function errLogin(m) {
+  const e = $("#l-err"); e.textContent = m; e.className = m ? "warn r" : "";
+  if (m) { if (document.activeElement) document.activeElement.blur(); e.scrollIntoView({ block: "center" }); }
+}
 async function onSubmit(e) {
   const f = e.target; e.preventDefault(); envio = f;
   if (f.id === "lf") {
     const x = fd(f), usr = x.user.trim().toLowerCase(), email = usr.includes("@") ? usr : usr + DOMINIO;
-    $("#l-err").textContent = "Entrando…";
-    const { data, error } = await sb.auth.signInWithPassword({ email, password: x.pass });
-    if (error) { $("#l-err").textContent = navigator.onLine ? "Usuario o clave incorrectos." : "Sin conexión a internet."; return; }
-    cur = data.user.id; cargaRonda();
-    try { await load(); f.reset(); $("#l-err").textContent = ""; tab = null; render(); }
-    catch (err) { $("#l-err").textContent = err.message; await sb.auth.signOut(); cur = null; S = null; }
+    const b = $("#l-btn"); if (b.disabled) return; b.disabled = true; b.textContent = "Entrando…"; errLogin("");
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: x.pass });
+      if (error) { errLogin(porQue(error)); return; }
+      cur = data.user.id; cargaRonda();
+      try { await load(); f.reset(); $("#l-pass").type = "password"; tab = null; render(); }
+      catch (err) { errLogin(porQue(err)); await sb.auth.signOut(); cur = null; S = null; }
+    } catch (err) { errLogin(porQue(err)); }
+    finally { b.disabled = false; b.textContent = "Entrar"; }
     return;
   }
   const u = me(); if (!u) return;
@@ -756,7 +794,7 @@ async function onSubmit(e) {
   if (f.classList.contains("pwdf")) return act(() => fn({ accion: "clave", id: f.dataset.id, clave: x.clave }), "Clave cambiada");
   if (f.classList.contains("ret")) return act(() => q(sb.from("encomiendas").update({ retiro: iso(now()), retira: x.who }).eq("id", f.dataset.id)), "Encomienda entregada");
   switch (f.id) {
-    case "f-turno": return act(() => q(sb.from("turnos").insert({ recibe: x.recibe, entrega: x.entrega, guardias: x.guards, equipos: x.equipos, obs: x.obs })), "Relevo guardado");
+    case "f-turno": return act(() => nuevo("turnos", { recibe: x.recibe, entrega: x.entrega, guardias: x.guards, equipos: x.equipos, obs: x.obs }), "Relevo guardado");
     case "f-ritem": {
       const sp = normSpot(x.spot), pl = x.plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
       if (!S.spots.includes(sp)) { toast(`El estacionamiento ${sp} no existe`); return; }
@@ -770,15 +808,15 @@ async function onSubmit(e) {
       if (ocupa) { toast(`${x.spot} está ocupado por ${ocupa.plate}. Marca su salida primero.`); return; }
       let t = now();
       if (f.querySelector("#e-hora").dataset.t && x.hora) { const [hh, mm] = x.hora.split(":"), d = new Date(); d.setHours(+hh, +mm, 0, 0); t = +d; if (t > now() + 5 * 60e3) t -= D; }
-      return act(() => q(sb.from("estacionamientos").insert({ patente: plate, lugar: x.spot, depto: x.depto, metodo: x.metodo, entrada: iso(t) })), `Llegada de ${plate} registrada en ${x.spot}`);
+      return act(() => nuevo("estacionamientos", { patente: plate, lugar: x.spot, depto: x.depto, metodo: x.metodo, entrada: iso(t) }, plate + x.spot + x.depto + (f.querySelector("#e-hora").dataset.t ? x.hora : "")), `Llegada de ${plate} registrada en ${x.spot}`);
     }
-    case "f-paq": return act(() => q(sb.from("encomiendas").insert({ depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs })), "Encomienda registrada");
-    case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await q(sb.from("novedades").insert({ tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos })); }, "Novedad guardada");
-    case "f-rec": return act(() => q(sb.from("recados").insert({ para: x.para, descripcion: x.desc })), "Recado guardado");
-    case "f-rep": { const t = S.areas[u.area] || []; return act(async () => { const fotos = await upload("r-foto"); await q(sb.from("reportes").insert({ area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos })); tab = "hist"; }, "Reporte enviado a la jefatura"); }
-    case "f-av": { const boss = isBoss(u); return act(() => q(sb.from("avisos").insert({ para: boss ? x.to : "jefatura", titulo: boss ? x.title : "Mensaje de " + u.name, cuerpo: x.body, importante: !!x.important })), "Mensaje enviado"); }
-    case "f-perm": return act(() => q(sb.from("permisos").insert({ tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo })), "Solicitud enviada. Te avisaremos cuando la jefatura responda.");
-    case "f-trab": { return act(async () => { const fotos = await upload("t-foto"); if (!f.dataset.rep) { await q(sb.from("reportes").insert({ area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, fotos })); f.dataset.rep = "1"; } await q(sb.from("avisos").insert({ para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nQueda pendiente: " + x.pend : ""}${fotos.length ? `\nAdjuntó ${pl(fotos.length, "foto", "fotos")}; están en Reportes del personal.` : ""}` })); tab = "hist"; }, "Trabajo enviado a la jefatura"); }
+    case "f-paq": return act(() => nuevo("encomiendas", { depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs }), "Encomienda registrada");
+    case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await nuevo("novedades", { tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos }); }, "Novedad guardada");
+    case "f-rec": return act(() => nuevo("recados", { para: x.para, descripcion: x.desc }), "Recado guardado");
+    case "f-rep": { const t = S.areas[u.area] || []; return act(async () => { const fotos = await upload("r-foto"); await nuevo("reportes", { area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos }); tab = "hist"; }, "Reporte enviado a la jefatura"); }
+    case "f-av": { const boss = isBoss(u); return act(() => nuevo("avisos", { para: boss ? x.to : "jefatura", titulo: boss ? x.title : "Mensaje de " + u.name, cuerpo: x.body, importante: !!x.important }), "Mensaje enviado"); }
+    case "f-perm": return act(() => nuevo("permisos", { tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo }), "Solicitud enviada. Te avisaremos cuando la jefatura responda.");
+    case "f-trab": { return act(async () => { const fotos = await upload("t-foto"); await nuevo("reportes", { area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, fotos }); await nuevo("avisos", { para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nQueda pendiente: " + x.pend : ""}${fotos.length ? `\nAdjuntó ${pl(fotos.length, "foto", "fotos")}; están en Reportes del personal.` : ""}` }); tab = "hist"; }, "Trabajo enviado a la jefatura"); }
     case "f-usr": return act(() => fn({ accion: "crear", nombre: x.name, usuario: x.user, clave: x.pass, rol: x.role, area: x.area, empresa: x.empresa, vence: x.vence }), "Usuario creado");
     case "f-reg": {
       const num = (k) => Math.max(1, parseInt(x[k]) || 1), areas = {};
@@ -806,7 +844,7 @@ async function onClick(e) {
   if (b.closest("#mas")) $("#mas").open = false;
   if (a === "sug") { pickSug(b); return; }
   if (a === "install") { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; render(); } return; }
-  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; $("#main").innerHTML = ""; borr = {}; Object.keys(pend).forEach((k) => delete pend[k]); render(); return; }
+  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; $("#main").innerHTML = ""; borr = {}; envios = {}; Object.keys(pend).forEach((k) => delete pend[k]); render(); return; }
   if (a === "tab") { if (b.dataset.t === "ayuda" && tab !== "ayuda") ayDe = tab; tab = b.dataset.t; if (tab === "rondas") rondaVer = null; scrollTo(0, 0); render(); return; }
   if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
   if (a === "fl") { flDias = +b.dataset.v; render(); return; }
@@ -840,15 +878,15 @@ async function onClick(e) {
       const lineas = found.filter((i) => !i.e.some((x) => x[0] === "g")).slice(0, 8).map((i) => `• ${i.s} ${i.p}: ${i.e.map((x) => x[1]).join(", ")}`);
       const cuerpo = [`${pl(found.length, "auto encontrado", "autos encontrados")} · ${pl(ok, "coincide", "coinciden")} · ${found.length - ok} con observaciones · ${pl(missing.length, "registrado no encontrado", "registrados no encontrados")}.`, ...lineas, missing.length ? `No encontrados: ${missing.map((m) => m.p).join(", ")}` : "", obs ? `Observaciones: ${obs}` : ""].filter(Boolean).join("\n");
       return act(async () => {
-        const nueva = await q(sb.from("rondas").insert({ items: { found, missing }, obs }).select("id").single());
-        await q(sb.from("avisos").insert({ para: "jefatura", titulo: `Registro de estacionamientos de visita · ${hm(now())}`, cuerpo, importante: grave, ref: "ronda:" + nueva.id }));
-        ronda = null; guardaRonda(); estVista = "rondas"; rondaVer = nueva.id;
+        const k = ronda.start + JSON.stringify([ronda.items, obs]), nueva = await nuevo("rondas", { items: { found, missing }, obs }, k);
+        await nuevo("avisos", { para: "jefatura", titulo: `Registro de estacionamientos de visita · ${hm(now())}`, cuerpo, importante: grave, ref: "ronda:" + nueva }, k);
+        ronda = null; guardaRonda(); estVista = "rondas"; rondaVer = nueva;
       }, "Registro guardado y enviado a la jefatura.");
     }
     case "tfin": {
       if (!confirm("¿Terminar tu turno y enviar el reporte a la jefatura?")) return;
       const R = turnoDatos();
-      return act(() => q(sb.from("avisos").insert({ para: "jefatura", titulo: `Reporte de turno · ${u.name} · ${hm(R.start)} a ${hm(R.n)}`, cuerpo: turnoTexto(R, u), importante: R.al.some((a) => a.lv === "r"), ref: "turno" })), "Reporte de turno enviado a la jefatura. Gracias por tu turno.");
+      return act(() => nuevo("avisos", { para: "jefatura", titulo: `Reporte de turno · ${u.name} · ${hm(R.start)} a ${hm(R.n)}`, cuerpo: turnoTexto(R, u), importante: R.al.some((a) => a.lv === "r"), ref: "turno" }, "fin-" + cur), "Reporte de turno enviado a la jefatura. Gracias por tu turno.");
     }
     case "acopy": { const a = S.avisos.find((x) => x.id === id), ta = $("#ac-" + id); try { await navigator.clipboard.writeText(a.title + "\n\n" + a.body); toast("Copiado: pégalo en un correo o WhatsApp"); } catch (er) { if (ta) { ta.hidden = false; ta.value = a.body; ta.select(); } toast("Selecciona y copia el texto"); } return; }
     case "spot": { const sel = $("#e-spot"); if (sel) { sel.value = spotNum(b.dataset.s); spotMsg(); $("#e-form-t").scrollIntoView({ behavior: "smooth" }); setTimeout(() => $("#e-pat").focus({ preventScroll: true }), 400); } return; }
@@ -856,14 +894,14 @@ async function onClick(e) {
     case "vout": return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
     case "nclose": return act(() => q(sb.from("novedades").update({ abierta: false }).eq("id", id)), "Novedad cerrada");
     case "rdone": return act(() => q(sb.from("recados").update({ entregado: true }).eq("id", id)), "Recado entregado");
-    case "aread": return act(() => q(sb.from("lecturas").insert({ aviso: id })), "Marcado como leído");
+    case "aread": return act(() => unaVez(sb.from("lecturas").insert({ aviso: id })), "Marcado como leído");
     case "uact": return act(() => fn({ accion: "activar", id, activo: !!b.dataset.v }), b.dataset.v ? "Usuario activado" : "Usuario desactivado");
     case "papr": case "prech": {
       const p = S.permisos.find((p) => p.id === id); if (!p) return;
       const ok = a === "papr", c = ($("#pc-" + id) || {}).value || "", estado = ok ? "aprobado" : "rechazado";
       return act(async () => {
         await q(sb.from("permisos").update({ estado, respuesta: c, resp_por: u.id, resp_ts: iso(now()) }).eq("id", id));
-        await q(sb.from("avisos").insert({ para: p.userId, titulo: `Tu permiso fue ${estado}`, cuerpo: `${p.tipo} para el ${fdate(p.desde)}${p.hasta && p.hasta !== p.desde ? " al " + fdate(p.hasta) : ""}.${c ? "\nComentario: " + c : ""}`, importante: true }));
+        await nuevo("avisos", { para: p.userId, titulo: `Tu permiso fue ${estado}`, cuerpo: `${p.tipo} para el ${fdate(p.desde)}${p.hasta && p.hasta !== p.desde ? " al " + fdate(p.hasta) : ""}.${c ? "\nComentario: " + c : ""}`, importante: true });
       }, `Permiso ${estado}. Se le avisó a ${p.name.split(" ")[0]}.`);
     }
   }
@@ -894,6 +932,7 @@ function onInput(e) {
 }
 async function onChange(e) {
   const t = e.target;
+  if (t.id === "l-ver") { $("#l-pass").type = t.checked ? "text" : "password"; return; }
   if (t.name === "role" && t.form) { t.form.querySelectorAll("[data-solo]").forEach((el) => { const off = el.dataset.solo !== t.value; el.hidden = off; el.querySelectorAll("input, select").forEach((c) => { c.disabled = off; }); if (el.matches("input, select")) el.disabled = off; }); return; }
   const k = t.dataset.ph; if (!k || !t.files) return;
   pend[k] = pend[k] || [];
@@ -920,7 +959,7 @@ async function start() {
   const { data } = await sb.auth.getSession();
   if (data.session) {
     cur = data.session.user.id; cargaRonda();
-    try { await load(); } catch (e) { $("#l-err").textContent = e.message; cur = null; S = null; }
+    try { await load(); } catch (e) { errLogin(porQue(e)); cur = null; S = null; }
   }
   render();
   // Revisa novedades cada minuto sin borrar lo que la persona está escribiendo.

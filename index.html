@@ -41,6 +41,8 @@ small,.mut{color:var(--mut);font-size:13px}
 #login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:32px;padding:32px max(5vw,16px);max-width:1100px;margin:auto}
 #login h1{font-size:clamp(34px,6vw,52px);margin-bottom:12px}
 #login svg{width:100%;height:auto;max-height:46vh}
+.ver{display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px 0 8px;font-weight:400;font-size:16px}.ver input{width:22px;height:22px;min-height:0;margin:0;flex:none}
+#l-err.warn{margin:0 0 12px;font-size:16px;background:var(--bg);color:var(--ink);border:2px solid var(--pkt)}
 .demo{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .demo button{min-height:40px;padding:8px 12px;font-size:14px}
 @media(max-width:720px){#login{grid-template-columns:minmax(0,1fr);gap:8px;padding-top:20px}#login svg{max-height:30vh}}
@@ -227,9 +229,10 @@ html[data-big] .gdet,html[data-big] .card h3{font-size:20px}html[data-big] .gx,h
     <p class="mut" id="condo">El libro de novedades, en el celular.</p>
     <form id="lf" class="card">
       <label>Usuario<input id="l-user" name="user" autocomplete="username" autocapitalize="none" required></label>
-      <label>Clave<input id="l-pass" name="pass" type="password" autocomplete="current-password" required></label>
-      <div id="l-err" class="mut" role="alert"></div>
-      <button class="pk" style="width:100%">Entrar</button>
+      <label>Clave<input id="l-pass" name="pass" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>
+      <label class="ver"><input type="checkbox" id="l-ver"> Mostrar clave</label>
+      <div id="l-err" role="alert"></div>
+      <button class="pk" id="l-btn" style="width:100%">Entrar</button>
     </form>
     <small>¿Olvidaste tu clave? Pídele al administrador que te asigne una nueva.</small>
     <div id="inst-login"></div>
