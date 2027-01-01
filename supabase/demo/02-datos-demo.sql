@@ -3,7 +3,7 @@
 -- Al ejecutarlo recarga los datos al momento y deja programada una recarga diaria
 -- a las 6:15 de Chile (5:15 en invierno, porque el reloj de la tarea usa hora UTC).
 -- Se detiene si hay usuarios que no son de la demo. Se puede ejecutar las veces que quieras.
--- Necesita actualizacion-8.sql (visitas, personas externas y fichas del equipo).
+-- Necesita actualizacion-8.sql y actualizacion-9.sql (visitas, fichas del equipo y tareas).
 -- Para apagar la recarga diaria: select cron.unschedule('recarga-demo');
 
 create extension if not exists pg_cron with schema pg_catalog;
@@ -43,6 +43,7 @@ begin
   delete from public.estacionamientos where true;
   delete from public.encomiendas where true;
   delete from public.visitas where true;
+  delete from public.tareas where true;
 
   -- Libro de turno: 3 cambios al día (06:00, 14:00, 22:00)
   k := 0;
@@ -121,6 +122,18 @@ begin
     select (hoy - 1 + time '11:30') at time zone tz, 'Trabajo externo', 'Limpieza de filtro y medición de cloro.', 'Falta cloro para la próxima semana.', 'Piscina', empresa, id
     from public.perfiles where usuario = 'piscina';
 
+  -- Tareas: pendientes, una hecha y una que no se pudo.
+  insert into public.tareas (ts, de, para, que, vence, estado, nota, hecha_por, hecha_ts) values
+    ((hoy - 1 + time '10:20') at time zone tz, may, 'conserjeria', 'Revisar que el portón cierre bien en cada turno.', hoy + 2, 'pendiente', null, null, null),
+    ((hoy - 1 + time '10:25') at time zone tz, may, g[1]::text, 'Cambiar la pila del control del portón.', hoy, 'pendiente', null, null, null),
+    ((hoy - 1 + time '10:30') at time zone tz, may, a[1]::text, 'Limpiar los vidrios del hall antes de la reunión del comité.', hoy + 3, 'pendiente', null, null, null),
+    ((hoy - 2 + time '12:00') at time zone tz, com, may::text, 'Pedir dos cotizaciones para pintar la reja.', hoy + 6, 'pendiente', null, null, null),
+    ((hoy - 3 + time '09:00') at time zone tz, may, j[1]::text, 'Podar los arbustos del acceso norte.', hoy - 1, 'hecha', null, j[1], (hoy - 1 + time '15:10') at time zone tz),
+    ((hoy - 3 + time '09:05') at time zone tz, may, a[3]::text, 'Lavar los contenedores de basura.', hoy - 1, 'no', 'No había agua por el corte.', a[3], (hoy - 1 + time '15:45') at time zone tz);
+  -- Fecha de ingreso inventada, para mostrar el tiempo en el condominio en Mi perfil.
+  update public.perfiles p set ingreso = date '2020-03-16' + 131 * x.n::int
+    from (select id, row_number() over (order by usuario) n from public.perfiles where rol::text <> 'admin') x where x.id = p.id;
+
   -- Cumpleaños inventados: uno hoy, otro en 4 días y el resto durante el año. Las fotos que se suban se mantienen.
   insert into public.fichas (usuario, cumple) select p.id, to_char(hoy + case p.usuario when 'aseo2' then 0 when 'guardia3' then 4 else 20 + 19 * n::int end, 'MM-DD')
     from (select id, usuario, row_number() over (order by usuario) n from public.perfiles where rol::text not in ('admin', 'externo')) p
@@ -184,8 +197,8 @@ begin
   insert into public.perfiles (id, usuario, nombre, rol, empresa, vence) values (uid, 'piscina', 'Andrés Olate', 'externo', 'Piscinas Sur', current_date + 60);
 end $$;
 
--- La demo muestra las visitas, las fotos y los cumpleaños. Lo que cambies después en Funciones se respeta.
-update public.config set reglas = reglas || jsonb_build_object('mod', coalesce(reglas->'mod', '{}') || '{"vis": true, "foto": true, "cumple": true}') where id = 1;
+-- La demo muestra las visitas, las tareas, las fotos y los cumpleaños. Lo que cambies después en Funciones se respeta.
+update public.config set reglas = reglas || jsonb_build_object('mod', coalesce(reglas->'mod', '{}') || '{"vis": true, "foto": true, "cumple": true, "tar": true}') where id = 1;
 
 select demo.recargar();
 select cron.schedule('recarga-demo', '15 9 * * *', 'select demo.recargar()');

@@ -22,11 +22,11 @@ const fdate = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { weekday: 
 
 const ROLES = { admin: "Administrador", jefatura: "Jefatura", conserje: "Conserje", guardia: "Guardia", personal: "Personal de áreas", externo: "Personal externo" };
 const TABS = {
-  guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
-  personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
-  externo: [["inicio", "Inicio"], ["trab", "Reportar trabajo"], ["hist", "Mis envíos"], ["ayuda", "Ayuda"]],
-  jefatura: [["inicio", "Inicio"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
-  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["fun", "Funciones"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["eq", "Equipo"], ["ayuda", "Ayuda"]]
+  guardia: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["tar", "Tareas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
+  personal: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["rep", "Mi reporte"], ["tar", "Tareas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
+  externo: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["trab", "Reportar trabajo"], ["tar", "Tareas"], ["hist", "Mis envíos"], ["ayuda", "Ayuda"]],
+  jefatura: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["tar", "Tareas"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
+  admin: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["usr", "Usuarios"], ["reg", "Reglas"], ["fun", "Funciones"], ["tar", "Tareas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["eq", "Equipo"], ["ayuda", "Ayuda"]]
 };
 TABS.conserje = TABS.guardia;
 // Funciones que el administrador agrega o quita en cada condominio: [clave, nombre, para qué sirve, pantallas].
@@ -37,14 +37,15 @@ const MODS = [
   ["paq", "Encomiendas", "Paquetes que se guardan en conserjería o bodega.", ["paq"]],
   ["rec", "Recados", "Mensajes para residentes o proveedores.", ["rec"]],
   ["perm", "Permisos", "El equipo pide días libres y la jefatura responde.", ["perm"]],
+  ["tar", "Tareas", "Encargos para una persona o un equipo, y si se hicieron o no.", ["tar"]],
   ["per", "Reportes del personal", "Aseo, jardinería, otras áreas y trabajadores externos.", ["per", "rep", "trab", "hist"]],
   ["foto", "Fotos del equipo", "La cara de cada persona junto a su nombre.", []],
   ["cumple", "Cumpleaños", "Avisa en Inicio quién está de cumpleaños hoy.", []]
 ];
 const MODDE = Object.fromEntries(MODS.flatMap(([k, , , l]) => l.map((t) => [t, k])));
 const RUTS = { opcional: "Opcional", si: "Obligatorio", no: "No se pide" };
-// Si no se ha elegido nada, están todas menos estas, que guardan datos personales.
-const APAGADAS = ["vis", "foto", "cumple"];
+// Si no se ha elegido nada, están todas menos estas.
+const APAGADAS = ["vis", "foto", "cumple", "tar"];
 const activa = (k, r = S.rules) => { const m = r.mod || {}; return k in m ? !!m[k] : !APAGADAS.includes(k); };
 const conFichas = (r) => activa("foto", r) || activa("cumple", r);
 const tabsDe = (u) => TABS[u.role].filter(([k]) => (k === "eq" ? conFichas() : !MODDE[k] || activa(MODDE[k])));
@@ -56,10 +57,10 @@ const ICO = { inicio: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", turno: "M12 3a9 9 0 1 0 0
   est: "M4 17v-5l2-6h12l2 6v5zM4 12h16M7 17v2M17 17v2", ronda: "M3 7h18v10H3zM7 12h10", paq: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8", rec: "M6 3h12v18l-6-4-6 4z", perm: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5", rep: "M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7",
   hist: "M4 4h16v5H4zM6 9v11h12V9M10 13h4", inf: "M4 20h16M7 16v-5M12 16V6M17 16v-8", per: "M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6", reg: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" };
 ICO.vis = "M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 8v7M7.5 12.5l4.5-2.5 4.5 2.5M9 21l3-6 3 6"; ICO.fun = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7";
-ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.eq = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
+ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.eq = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"; ICO.perfil = ICO.eq; ICO.eq = ICO.per; ICO.tar = "M6 4h12v17H6zM9 2h6v4H9zM9 13l2 2 4-4"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
-const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Anotar visitas o gente que viene a trabajar", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste", eq: "Quién es quién y tu ficha", ayuda: "Cómo se usa y qué hacer si falla" };
-const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Lo que sigue pendiente", inf: "Resumen del día, listo para copiar", per: "Lo que hizo cada persona", avisos: "Enviar y leer mensajes", rondas: "Qué días y a qué hora llegan", usr: "Agregar o quitar personas", reg: "Plazos, tareas y estacionamientos", fun: "Agregar o quitar partes de la app" };
+const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Anotar visitas o gente que viene a trabajar", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste", tar: "Lo que tengo pendiente", eq: "Quién es quién", ayuda: "Cómo se usa y qué hacer si falla" };
+const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Lo que sigue pendiente", inf: "Resumen del día, listo para copiar", per: "Lo que hizo cada persona", avisos: "Enviar y leer mensajes", rondas: "Qué días y a qué hora llegan", tar: "Encargar y ver si se hicieron", usr: "Agregar o quitar personas", reg: "Plazos, tareas y estacionamientos", fun: "Agregar o quitar partes de la app" };
 const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
 const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
 const EMPRESAS = ["Chilexpress", "Starken", "Correos de Chile", "Mercado Libre", "Blue Express", "Otra"];
@@ -118,6 +119,7 @@ const mNews = (r) => ({ id: r.id, userId: r.por, ts: ms(r.ts), type: r.tipo, dep
 const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
 const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], empresa: r.empresa || "", lugar: r.lugar || "" });
 const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
+const mTar = (r) => ({ id: r.id, ts: ms(r.ts), from: r.de, to: r.para, que: r.que, vence: r.vence || "", estado: r.estado, nota: r.nota || "", byId: r.hecha_por, by: r.hecha_por ? nm(r.hecha_por) : "", byTs: ms(r.hecha_ts) });
 const mVis = (r) => ({ id: r.id, in: ms(r.entrada), name: r.nombre, rut: r.rut || "", depto: r.depto, trab: r.motivo || "", out: ms(r.salida), by: nm(r.por) });
 const mPerm = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), tipo: r.tipo, desde: r.desde, hasta: r.hasta || "", hora: r.hora || "", motivo: r.motivo, estado: r.estado, resp: r.respuesta || "", respBy: r.resp_por ? nm(r.resp_por) : "", respTs: ms(r.resp_ts) });
 
@@ -126,13 +128,13 @@ async function todas(consulta) {
   const out = [];
   for (let i = 0; ; i += 1000) { const r = await q(consulta().range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; }
 }
-// Si falta correr la actualización 8 en Supabase, la app sigue funcionando y la pantalla lo avisa.
+// Si falta correr la actualización 8 o 9 en Supabase, la app sigue funcionando y la pantalla lo avisa.
 const sinTabla = (e) => { if (e.code === "PGRST205" || e.code === "42P01") return null; throw e; };
 async function load() {
   const perfiles = await q(sb.from("perfiles").select("*").order("nombre"));
   // Se arma en N y recién al final reemplaza a S: así se puede tocar la app mientras recarga,
   // y si se corta internet a la mitad quedan los datos anteriores.
-  const N = { users: perfiles.map((p) => ({ id: p.id, user: p.usuario, name: p.nombre, role: p.rol, area: p.area || "", activo: p.activo, vence: p.vence || "", empresa: p.empresa || "" })) };
+  const N = { users: perfiles.map((p) => ({ id: p.id, user: p.usuario, name: p.nombre, role: p.rol, area: p.area || "", activo: p.activo, vence: p.vence || "", empresa: p.empresa || "", ingreso: p.ingreso || "" })), conIngreso: perfiles.some((p) => "ingreso" in p) };
   gente = N.users;
   const yo = gente.find((x) => x.id === cur);
   if (!yo) throw new Error("Tu usuario no tiene perfil. Habla con el administrador.");
@@ -145,7 +147,7 @@ async function load() {
   const pd = Math.max(N.rules.plateDays || 30, 7);
   // Lo que está quitado en Funciones no se pide: así desaparece también de alertas, conteos y reportes.
   const nada = Promise.resolve([]), on = (k) => activa(k, N.rules);
-  const [tu, es, en, no, re, rp, av, le, pe, ro, vi, fi] = await Promise.all([
+  const [tu, es, en, no, re, rp, av, le, pe, ro, vi, fi, ta] = await Promise.all([
     cons ? q(sb.from("turnos").select("*").gte("ts", iso(now() - 14 * D)).order("ts")) : nada,
     cons && on("est") ? todas(() => sb.from("estacionamientos").select("*").or(`salida.is.null,entrada.gte.${hace(pd)}`).order("entrada").order("id")) : nada,
     cons && on("paq") ? q(sb.from("encomiendas").select("*").or(`retiro.is.null,llegada.gte.${hace(14)}`)) : nada,
@@ -157,13 +159,14 @@ async function load() {
     on("perm") ? q(sb.from("permisos").select("*").gte("ts", iso(now() - 90 * D))) : nada,
     cons && on("est") ? q(sb.from("rondas").select("*").gte("ts", iso(now() - pd * D)).order("ts")) : nada,
     cons && on("vis") ? todas(() => sb.from("visitas").select("*").gte("entrada", iso(dateMs(ymd(now())) - 2 * D)).order("entrada").order("id")).catch(sinTabla) : nada,
-    conFichas(N.rules) && yo.role !== "externo" ? q(sb.from("fichas").select("*")).catch(sinTabla) : nada
+    conFichas(N.rules) && yo.role !== "externo" ? q(sb.from("fichas").select("*")).catch(sinTabla) : nada,
+    on("tar") ? q(sb.from("tareas").select("*").or(`estado.eq.pendiente,ts.gte.${hace(60)}`)).catch(sinTabla) : nada
   ]);
   const reads = {};
   le.forEach((l) => ((reads[l.aviso] = reads[l.aviso] || {})[l.usuario] = ms(l.ts)));
   Object.assign(N, {
     shifts: tu.map(mShift), parking: es.map(mPark), packages: en.map(mPkg), news: no.map(mNews), recados: re.map(mRec),
-    reports: rp.map(mRep), permisos: pe.map(mPerm), rondas: ro.map(mRonda), visits: vi && vi.map(mVis), fichas: fi && Object.fromEntries(fi.map((f) => [f.usuario, { foto: f.foto || "", cumple: f.cumple || "" }])),
+    reports: rp.map(mRep), permisos: pe.map(mPerm), rondas: ro.map(mRonda), visits: vi && vi.map(mVis), tareas: ta && ta.map(mTar), fichas: fi && Object.fromEntries(fi.map((f) => [f.usuario, { foto: f.foto || "", cumple: f.cumple || "" }])),
     avisos: av.map((r) => ({ id: r.id, ts: ms(r.ts), from: r.de, fromName: nm(r.de), to: r.para, title: r.titulo, body: r.cuerpo, important: r.importante, ref: r.ref || "", reads: reads[r.id] || {} }))
   });
   S = N; DAY = null;
@@ -285,7 +288,7 @@ const ficha = (id) => (S.fichas || {})[id] || {};
 function ava(id, grande) {
   const p = S.users.find((x) => x.id === id); if (!p || !S.fichas || !activa("foto")) return "";
   const f = ficha(id).foto, ini = p.name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
-  return `<span class="ava${grande ? " gr" : ""}" aria-hidden="true">${esc(ini)}${f ? `<img data-path="${esc(f)}" alt="">` : ""}</span>`;
+  return `<span class="ava${grande ? (grande === 2 ? " gr xl" : " gr") : ""}" aria-hidden="true">${esc(ini)}${f ? `<img data-path="${esc(f)}"${urls[f] ? ` src="${esc(urls[f])}"` : ""} alt="">` : ""}</span>`;
 }
 // Recorta al centro, un poco hacia arriba, donde suele estar la cara.
 function cuadra(file) {
@@ -316,9 +319,34 @@ function cumHTML() {
 }
 function fichaForm(p) {
   const f = ficha(p.id), mia = p.id === cur, [m, d] = (f.cumple || "-").split("-"), op = (v, l, s) => `<option value="${v}"${v === s ? " selected" : ""}>${l}</option>`;
-  return `${activa("foto") ? `<div class="pers">${mia ? ava(p.id, 1) : ""}<label style="flex:1;margin:0">${f.foto ? "Cambiar foto" : mia ? "Mi foto" : "Foto"}<input type="file" id="fo-${p.id}" accept="image/*" data-fo="${p.id}"></label></div>${f.foto ? `<button type="button" class="ghost" data-a="foq" data-id="${p.id}" style="margin-top:10px">Quitar foto</button>` : ""}` : ""}
+  return `${activa("foto") ? `<label style="margin:0">${f.foto ? "Cambiar foto" : mia ? "Mi foto" : "Foto"}<input type="file" id="fo-${p.id}" accept="image/*" data-fo="${p.id}"></label>${f.foto ? `<button type="button" class="ghost" data-a="foq" data-id="${p.id}" style="margin-top:10px">Quitar foto</button>` : ""}` : ""}
   ${activa("cumple") ? `<form class="cumf" data-id="${p.id}"${activa("foto") ? ' style="margin-top:14px"' : ""}><div class="row"><label>${mia ? "Mi cumpleaños" : "Cumpleaños"}: día<select name="d" id="cd-${p.id}">${op("", "Sin dato", d)}${Array.from({ length: 31 }, (_, i) => op(p2(i + 1), i + 1, d)).join("")}</select></label><label>Mes<select name="m" id="cm-${p.id}">${op("", "Sin dato", m)}${MESES.map((x, i) => op(p2(i + 1), x, m)).join("")}</select></label></div><button>Guardar cumpleaños</button></form>` : ""}`;
 }
+
+// ---------- Tareas y Mi perfil ----------
+const esMia = (x, u) => x.to === u.id || (x.to === "conserjeria" && isTurno(u)) || (x.to === "personal" && u.role === "personal");
+const misTar = (u) => (S.tareas || []).filter((x) => x.estado === "pendiente" && esMia(x, u)).sort((a, b) => (a.vence || "9").localeCompare(b.vence || "9") || a.ts - b.ts);
+const cuando = (d) => (d === ymd(now()) ? "hoy" : d === ymd(now() + D) ? "mañana" : "el " + fdate(d));
+const atrasada = (x) => x.estado === "pendiente" && x.vence && x.vence < ymd(now());
+const tarBadge = (x) => { const [c, l] = x.estado === "hecha" ? ["g", "Hecha"] : x.estado === "no" ? ["r", "No se hizo"] : atrasada(x) ? ["r", "Atrasada"] : ["y", "Pendiente"]; return `<span class="badge ${c}">${l}</span>`; };
+function tarCard(x) {
+  const u = me(), de = [x.from === u.id ? "La anotaste tú" : "De " + esc(nm(x.from)), x.to !== u.id ? "para " + esc(toLabel(x.to)) : "", x.vence ? "para " + cuando(x.vence) : ""].filter(Boolean).join(" · ");
+  return `<div class="card"><b>${esc(x.que)}</b>${atrasada(x) ? " " + tarBadge(x) : ""}<br><small>${ava(x.from)}${de}</small>
+  <div class="btns" style="margin-top:12px"><button type="button" class="ok" data-a="tok" data-id="${x.id}">Ya la hice</button></div>
+  <details class="pwd"><summary>No se pudo hacer</summary><form class="tnof ret" data-id="${x.id}"><input name="nota" id="tn-${x.id}" placeholder="¿Por qué?" required autocomplete="off"><button>Enviar</button></form></details></div>`;
+}
+function tarTabla(l) {
+  const u = me(), boss = isBoss(u);
+  return `<table class="stack"><thead><tr><th>Tarea</th><th>Para</th><th>Estado</th></tr></thead><tbody>${l.map((x) => `<tr><td><b>${esc(x.que)}</b>${x.vence ? `<br><small>Para ${cuando(x.vence)}</small>` : ""}</td><td>${esc(toLabel(x.to))}</td><td>${tarBadge(x)}${x.estado === "pendiente" ? "" : `<br><small>${esc(x.by)} · ${dt(x.byTs)}${x.nota ? "<br>" + esc(x.nota) : ""}</small>`}
+  ${x.estado === "pendiente" ? (boss ? `<br><button type="button" class="ghost" data-a="tdel" data-id="${x.id}" style="margin-top:8px">Borrar</button>` : "") : boss || x.byId === u.id ? `<br><button type="button" class="ghost" data-a="tre" data-id="${x.id}" style="margin-top:8px">${x.byId === u.id ? "Deshacer" : "Pedir de nuevo"}</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
+}
+// Cuánto tiempo lleva desde una fecha: "2 años y 9 meses".
+function tiempoTxt(s) {
+  const a = new Date(dateMs(s)), h = new Date(); let m = (h.getFullYear() - a.getFullYear()) * 12 + h.getMonth() - a.getMonth(); if (h.getDate() < a.getDate()) m--;
+  if (m < 1) return "Menos de un mes";
+  const y = Math.floor(m / 12), r = m % 12; return [y ? pl(y, "año", "años") : "", r ? pl(r, "mes", "meses") : ""].filter(Boolean).join(" y ");
+}
+const fLarga = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" });
 
 // ---------- Instalación ----------
 const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -497,7 +525,9 @@ const AYUDA = [
   ["usr", "Alguien dejó de trabajar, ¿qué hago?", ["Busca a la persona y toca Quitar acceso el mismo día.", "Ya no podrá entrar, pero lo que anotó se mantiene con su nombre y sirve de respaldo.", "Si vuelve, búscala en Ya no trabajan aquí y toca Devolver acceso."]],
   ["usr", "¿Cómo agrego a alguien externo, como el de la piscina?", ["Si viene seguido, baja hasta Agregar usuario y elige el cargo Personal externo.", "Pon su empresa y hasta qué día tendrá acceso. Después de esa fecha ya no puede entrar.", "Solo podrá reportar su trabajo. Si viene una sola vez, no necesita usuario: portería anota su entrada."]],
   ["usr", "¿Cómo agrego a alguien nuevo?", ["Baja hasta Agregar usuario y completa los datos.", "Elige bien el cargo: de eso depende lo que podrá ver.", "Toca Crear usuario."]],
-  ["eq", "¿Cómo pongo mi foto o mi cumpleaños?", ["En Mi ficha, elige una foto o tómate una selfie.", "Elige el día y el mes, y toca Guardar cumpleaños.", "Es voluntario y lo puedes quitar cuando quieras."]],
+  ["perfil", "¿Cómo pongo mi foto o mi cumpleaños?", ["Toca tu nombre, arriba, para abrir Mi perfil.", "En Mi foto, elige una o tómate una selfie. Se guarda sola.", "Elige el día y el mes, y toca Guardar cumpleaños. Todo es voluntario y lo puedes quitar."], "ficha"],
+  ["tar", "¿Cómo respondo una tarea?", ["Haz la tarea y toca Ya la hice.", "Si no se pudo, toca No se pudo hacer y escribe por qué. La jefatura lo ve.", "Si te equivocaste, búscala en Ya respondidas y toca Deshacer."], "equipo"],
+  ["tar", "¿Cómo encargo una tarea?", ["Elige para quién es y escribe qué hay que hacer.", "Si tiene plazo, pon la fecha. Si se pasa, aparece como Atrasada.", "Toca Encargar tarea. Abajo ves si se hizo, quién y cuándo."], "jefe"],
   ["fun", "¿Cómo agrego o quito una función?", ["Busca la función en la lista.", "Toca Agregar o Quitar. El cambio vale para todos en el condominio.", "Lo anotado no se borra al quitarla: vuelve a aparecer si la agregas de nuevo."]],
   ["reg", "¿Cómo cambio los límites y las tareas?", ["Ajusta los días de paquetes, las horas de visita, las patentes de residentes o las tareas de cada área.", "Toca Guardar reglas."]],
   ["", "Me equivoqué al anotar algo, ¿cómo lo corrijo?", ["Lo guardado no se edita, para que el registro sea confiable.", "Anota de nuevo lo correcto y explica qué estás corrigiendo."], "equipo"],
@@ -506,7 +536,7 @@ const AYUDA = [
 ];
 function vAyuda() {
   const u = me(), boss = isBoss(u), tb = tabsDe(u), tiene = (k) => tb.some((t) => t[0] === k), sp = CFG.soporte || {}, wa = String(sp.whatsapp || "").replace(/\D/g, "");
-  const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "sinclave" ? u.role !== "admin" : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
+  const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "ficha" ? conFichas() && u.role !== "externo" : q === "sinclave" ? u.role !== "admin" : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
   const ir = (k) => k ? `<button type="button" class="ghost" ${k === "est" ? 'data-a="estv" data-v="llegadas"' : `data-a="tab" data-t="${k}"`}>Ir a ${EN_INICIO[k] || tb.find((t) => t[0] === k)[1]}</button>` : "";
   return `<h2>Ayuda</h2>
   <div class="card"><h3>Si la app no guarda o no carga</h3><ol class="pasos"><li>Revisa que tengas internet, por wifi o datos.</li><li>Vuelve a la pantalla e intenta guardar de nuevo. Lo que escribiste sigue ahí si no cerraste la app.</li><li>Si los datos no cargan, toca <b>Menú</b> y luego <b>Actualizar</b>.</li><li>Si sigue igual, anota en papel con la hora y pásalo a Relevo cuando vuelva.</li></ol></div>
@@ -525,7 +555,7 @@ function turnoDatos() {
     pin: S.packages.filter((p) => en(p.in)), pout: S.packages.filter((p) => en(p.out)),
     news: S.news.filter((x) => en(x.ts)).sort((a, b) => a.ts - b.ts), rec: S.recados.filter((x) => en(x.ts)),
     regs: (S.rondas || []).filter((r) => en(r.ts)), vis: (S.visits || []).filter((v) => en(v.in)),
-    dentro: S.parking.filter((v) => !v.out), bodega: S.packages.filter((p) => !p.out), abiertas: S.news.filter((x) => x.open), sinEntregar: S.recados.filter((x) => !x.done), adentro: (S.visits || []).filter((v) => v.trab && !v.out),
+    dentro: S.parking.filter((v) => !v.out), bodega: S.packages.filter((p) => !p.out), abiertas: S.news.filter((x) => x.open), sinEntregar: S.recados.filter((x) => !x.done), tarPen: (S.tareas || []).filter((x) => x.to === "conserjeria" && x.estado === "pendiente"), tarYa: (S.tareas || []).filter((x) => x.estado !== "pendiente" && en(x.byTs) && S.users.some((p) => p.id === x.byId && isTurno(p))), adentro: (S.visits || []).filter((v) => v.trab && !v.out),
     al: alerts() };
 }
 function turnoTexto(R, u) {
@@ -533,7 +563,7 @@ function turnoTexto(R, u) {
   if (R.shift) L.push(`Recibió de ${R.shift.entrega}. Equipos: ${R.shift.equipos || "sin dato"}${R.shift.obs ? ". " + R.shift.obs : ""}`);
   // Las secciones sin nada anotado no se escriben, para que el reporte sea corto.
   const sec = (t, l, f) => { if (!l.length) return; L.push("", `${t} (${l.length})`); l.forEach((x) => L.push("- " + f(x))); };
-  if (![R.lleg, R.sal, R.vis, R.regs, R.pin, R.pout, R.news, R.rec].some((l) => l.length)) L.push("", "Sin movimientos anotados en este turno.");
+  if (![R.lleg, R.sal, R.vis, R.regs, R.pin, R.pout, R.news, R.rec, R.tarYa].some((l) => l.length)) L.push("", "Sin movimientos anotados en este turno.");
   sec("LLEGADAS DE VISITAS", R.lleg, (v) => `${hm(v.in)} ${v.plate} en ${v.spot}, depto ${v.depto}${v.metodo ? " (" + v.metodo + ")" : ""}`);
   sec("SALIDAS MARCADAS", R.sal, (v) => `${hm(v.out)} ${v.plate} (${v.spot})`);
   // Los nombres de las visitas no van en el texto, porque se copia y se reenvía por WhatsApp o correo.
@@ -543,26 +573,27 @@ function turnoTexto(R, u) {
   sec("ENCOMIENDAS RECIBIDAS", R.pin, (p) => `${hm(p.in)} depto ${p.depto}, ${p.empresa}, ${p.loc}`);
   sec("ENCOMIENDAS ENTREGADAS", R.pout, (p) => `${hm(p.out)} depto ${p.depto}, retiró ${p.who}`);
   sec("NOVEDADES", R.news, (x) => `${hm(x.ts)} ${x.type}${x.depto ? " (depto " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`);
+  sec("TAREAS RESPONDIDAS", R.tarYa, (x) => `${hm(x.byTs)} ${x.que}: ${x.estado === "hecha" ? "hecha" : "no se hizo"}${x.nota ? " (" + x.nota + ")" : ""}`);
   sec("RECADOS", R.rec, (x) => `${x.para}: ${x.desc}${x.done ? " (entregado)" : ""}`);
   L.push("", "QUEDA PARA EL SIGUIENTE TURNO", ...[
     ["est", `- Autos de visita estacionados: ${R.dentro.length}${R.dentro.length ? " (" + R.dentro.map((v) => v.spot + " " + v.plate).join(", ") + ")" : ""}`],
-    ["vis", `- Personas externas adentro: ${R.adentro.length}${R.adentro.length ? " (" + R.adentro.map((v) => v.trab + " en " + v.depto).join(", ") + ")" : ""}`], ["paq", `- Paquetes en bodega: ${R.bodega.length}`], ["", `- Novedades abiertas: ${R.abiertas.length}`], ["rec", `- Recados sin entregar: ${R.sinEntregar.length}`]
+    ["vis", `- Personas externas adentro: ${R.adentro.length}${R.adentro.length ? " (" + R.adentro.map((v) => v.trab + " en " + v.depto).join(", ") + ")" : ""}`], ["paq", `- Paquetes en bodega: ${R.bodega.length}`], ["", `- Novedades abiertas: ${R.abiertas.length}`], ["rec", `- Recados sin entregar: ${R.sinEntregar.length}`], ["tar", `- Tareas pendientes de conserjería: ${R.tarPen.length}${R.tarPen.length ? " (" + R.tarPen.map((x) => x.que).join("; ") + ")" : ""}`]
   ].filter(([k]) => !k || activa(k)).map((x) => x[1]));
   sec("ALERTAS ACTIVAS", R.al, (a) => `[${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`);
   return L.join("\n");
 }
 const V = {
 inicio() {
-  const u = me(), un = unread(u), tb = tabsDe(u).filter((t) => t[0] !== "inicio"), boss = isBoss(u), al = isCons(u) ? alerts().length : 0;
+  const u = me(), un = unread(u), tb = tabsDe(u).filter(([k]) => k !== "inicio" && k !== "perfil" && (k !== "eq" || isBoss(u))), boss = isBoss(u), al = isCons(u) ? alerts().length : 0;
   const pp = boss ? pendPerm().length : S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
-  const cnt = { avisos: un.length, al, perm: pp }, hola = `<h2>Hola, ${esc(u.name.split(" ")[0])}</h2>`;
+  const cnt = { avisos: un.length, al, perm: pp, tar: misTar(u).length }, hola = `<button type="button" class="yo" data-a="tab" data-t="perfil">${ava(u.id, 1)}<span><b>Hola, ${esc(u.name.split(" ")[0])}</b><small>Ver mi perfil</small></span></button>`;
   if (boss) {
     const d = now() - D, s = S.shifts[S.shifts.length - 1], nn = S.news.filter((x) => x.ts >= d).length, nr = S.reports.filter((r) => r.ts >= d).length, na = S.parking.filter((v) => v.in >= d).length, nv = (S.visits || []).filter((v) => v.in >= d && !v.trab).length, nx = (S.visits || []).filter((v) => v.in >= d && v.trab).length;
-    return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad anotada", "novedades anotadas")}${activa("per") ? " · " + pl(nr, "reporte del personal", "reportes del personal") : ""}${na ? " · " + pl(na, "auto de visita", "autos de visita") : ""}${nv ? " · " + pl(nv, "visita a pie", "visitas a pie") : ""}${nx ? " · " + pl(nx, "persona externa", "personas externas") : ""}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>${cumHTML()}
+    return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad anotada", "novedades anotadas")}${activa("per") ? " · " + pl(nr, "reporte del personal", "reportes del personal") : ""}${na ? " · " + pl(na, "auto de visita", "autos de visita") : ""}${nv ? " · " + pl(nv, "visita a pie", "visitas a pie") : ""}${nx ? " · " + pl(nx, "persona externa", "personas externas") : ""}${["hecha", "no"].map((e) => [e, (S.tareas || []).filter((x) => x.estado === e && x.byTs >= d).length]).filter((x) => x[1]).map(([e, n]) => " · " + (e === "no" ? pl(n, "tarea no se hizo", "tareas no se hicieron") : pl(n, "tarea hecha", "tareas hechas"))).join("")}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>${cumHTML()}
     <div class="tiles">${tb.map(([k, l]) => tile(k, l, DESCJ[k] || DESC[k], cnt[k])).join("")}</div>${letraBtn()}${instHTML()}`;
   }
   const reg = isTurno(u) && activa("est") ? tile("ronda", ronda ? "Registro en curso" : "Anotar patentes", ronda ? "Seguir anotando patentes" : "Recorrer los estacionamientos", ronda ? ronda.items.length || "•" : 0, 'data-a="estv" data-v="ronda"') : "";
-  return `${hola}<p class="mut" style="margin-top:-4px">¿Qué necesitas hacer? Toca un botón.${u.vence ? ` Tu acceso dura hasta el ${fdate(u.vence)}.` : ""}</p>
+  return `${hola}<p class="mut" style="margin-top:0">¿Qué necesitas hacer? Toca un botón.${u.vence ? ` Tu acceso dura hasta el ${fdate(u.vence)}.` : ""}</p>
   ${un.map(avisoCard).join("")}${cumHTML()}
   <div class="tiles">${ronda ? reg : ""}${tb.map(([k, l]) => tile(k, l, DESC[k], cnt[k], k === "est" ? 'data-a="estv" data-v="llegadas"' : "") + (k === "est" && !ronda ? reg : "")).join("")}</div>${letraBtn()}${instHTML()}`;
 },
@@ -722,11 +753,36 @@ inf() {
   <textarea id="i-copy" hidden readonly></textarea>`;
 },
 ayuda: vAyuda,
+perfil() {
+  const u = me(), s = S.shifts[S.shifts.length - 1], n = misTar(u).length, pp = S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length, L = [], cc = activa("cumple"), fo = S.fichas && conFichas() && u.role !== "externo";
+  const ver = (k) => `<button type="button" class="ghost" data-a="tab" data-t="${k}">Ver</button>`;
+  if (isTurno(u) && s && s.recibe === u.name && now() - s.start < 16 * H) L.push(["Mi turno", `Desde las ${hm(s.start)} · llevas ${fmtH((now() - s.start) / H)}`]);
+  if (u.ingreso) L.push(["Tiempo en el condominio", `${tiempoTxt(u.ingreso)}<br><small>Desde el ${fLarga(u.ingreso)}</small>`]);
+  if (u.vence) L.push(["Mi acceso", `Hasta el ${fLarga(u.vence)}`]);
+  if (S.tareas && activa("tar")) L.push(["Mis tareas", n ? pl(n, "pendiente", "pendientes") : "Todo al día", ver("tar")]);
+  if (!isBoss(u) && u.role !== "externo" && activa("perm")) L.push(["Mis permisos", pp ? pl(pp, "esperando respuesta", "esperando respuesta") : "Ninguno esperando", ver("perm")]);
+  return `<h2>Mi perfil</h2><div class="card pers">${ava(u.id, 2)}<div><b class="h">${esc(u.name)}</b><br>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}${u.empresa ? " · " + esc(u.empresa) : ""}<br><small>Usuario: ${esc(u.user)}</small></div></div>
+  ${L.length ? `<div class="card datos">${L.map(([a, b, c]) => `<div><span><small>${a}</small><br>${b}</span>${c || ""}</div>`).join("")}</div>` : ""}
+  ${fo ? `<h2>${activa("foto") ? (cc ? "Mi foto y mi cumpleaños" : "Mi foto") : "Mi cumpleaños"}</h2><div class="card">${fichaForm(u)}<p class="mut" style="margin:14px 0 0">Es voluntario. Lo ven tus compañeros y la jefatura, no los residentes ni el personal externo.${cc ? " Del cumpleaños se guarda el día y el mes, sin el año." : ""}</p></div>
+  <button type="button" class="ghost" data-a="tab" data-t="eq" style="width:100%">Ver al equipo</button>` : ""}`;
+},
+tar() {
+  if (!S.tareas) return '<h2>Tareas</h2><p class="mut">Falta un paso para usarlas: correr la actualización 9 en Supabase.</p>';
+  const u = me(), boss = isBoss(u), mias = misTar(u), pen = boss ? S.tareas.filter((x) => x.estado === "pendiente").sort((a, b) => (a.vence || "9").localeCompare(b.vence || "9") || a.ts - b.ts) : [], ya = S.tareas.filter((x) => x.estado !== "pendiente").sort((a, b) => b.byTs - a.byTs).slice(0, 40);
+  const op = S.users.filter((x) => x.activo && x.id !== u.id).map((x) => `<option value="${x.id}">${esc(x.name)} (${x.area ? esc(x.area) : ROLES[x.role]})</option>`).join("");
+  const form = `<h2>${boss ? "Encargar una tarea" : "Anotar una tarea para mí"}</h2><form id="f-tar" class="card">
+  ${boss ? `<label>¿Para quién?<select id="ta-para" name="para"><option value="conserjeria">Conserjes y guardias</option><option value="personal">Personal de áreas</option>${op}<option value="${u.id}">Para mí</option></select></label>` : ""}
+  <label>¿Qué hay que hacer?<textarea id="ta-que" name="que" required maxlength="400"></textarea></label>
+  <label>¿Para cuándo? (opcional)<input type="date" id="ta-vence" name="vence" min="${ymd(now())}"></label>
+  <button class="pk">${boss ? "Encargar tarea" : "Guardar tarea"}</button><p class="mut" style="margin:12px 0 0">${boss ? "Si es para un equipo, basta con que una persona la haga." : "La jefatura también la puede ver."}</p></form>`;
+  const mi = mias.length || !boss ? `<h2>Mis tareas pendientes (${mias.length})</h2>${mias.map(tarCard).join("") || '<p class="mut">No tienes tareas pendientes.</p>'}` : "";
+  return `${mi}${form}${boss ? `<h2>Pendientes de todos (${pen.length})</h2>${pen.length ? tarTabla(pen) : '<p class="mut">No hay tareas pendientes.</p>'}` : ""}
+  <h2>Ya respondidas</h2>${ya.length ? tarTabla(ya) : '<p class="mut">Todavía ninguna.</p>'}`;
+},
 eq() {
   if (!S.fichas) return '<h2>Equipo</h2><p class="mut">Falta un paso para usarla: correr la actualización 8 en Supabase.</p>';
   const u = me(), l = S.users.filter((x) => x.activo && x.role !== "externo"), cc = activa("cumple"), cf = activa("foto");
-  return `<h2>Mi ficha</h2><div class="card">${fichaForm(u)}<p class="mut" style="margin:14px 0 0">Es voluntario. Lo ven tus compañeros y la jefatura, no los residentes ni el personal externo.${cc ? " Del cumpleaños se guarda el día y el mes, sin el año." : ""}</p></div>
-  <h2>Equipo (${l.length})</h2>${l.map((x) => { const c = ficha(x.id).cumple; return `<div class="card"><div class="pers">${ava(x.id, 1)}<div><b>${esc(x.name)}</b><br><small>${ROLES[x.role]}${x.area ? " · " + esc(x.area) : ""}${cc && c ? `<br>Cumpleaños: ${cumTxt(c)}${faltan(c) ? "" : " <b>(hoy)</b>"}` : ""}</small></div></div>${u.role === "admin" && x.id !== cur ? `<details class="pwd"><summary>Editar ${cf && cc ? "foto y cumpleaños" : cf ? "foto" : "cumpleaños"}</summary><div style="margin-top:10px">${fichaForm(x)}</div></details>` : ""}</div>`; }).join("")}`;
+  return `<h2>Equipo (${l.length})</h2>${l.map((x) => { const c = ficha(x.id).cumple; return `<div class="card"><div class="pers">${ava(x.id, 1)}<div><b>${esc(x.name)}</b><br><small>${ROLES[x.role]}${x.area ? " · " + esc(x.area) : ""}${cc && c ? `<br>Cumpleaños: ${cumTxt(c)}${faltan(c) ? "" : " <b>(hoy)</b>"}` : ""}</small></div></div>${u.role === "admin" && x.id !== cur ? `<details class="pwd"><summary>Editar ${cf && cc ? "foto y cumpleaños" : cf ? "foto" : "cumpleaños"}</summary><div style="margin-top:10px">${fichaForm(x)}</div></details>` : ""}</div>`; }).join("")}`;
 },
 rondas() { return (rondaVer ? "" : vFlujo()) + vRondas(); },
 per() {
@@ -756,6 +812,7 @@ hist() { const l = S.reports.filter((r) => r.userId === cur).sort((a, b) => b.ts
 usr() {
   const tabla = (l) => `<table class="stack users"><thead><tr><th>Nombre</th><th>Usuario</th><th>Cargo</th><th>Estado</th></tr></thead><tbody>${l.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.user)}</td><td>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}${u.empresa ? " · " + esc(u.empresa) : ""}${u.vence ? `<br><small>${u.vence < ymd(now()) ? "<b>Acceso vencido</b> el" : "Acceso hasta el"} ${fdate(u.vence)}</small>` : ""}</td><td>${u.id === cur ? "<small>Tú</small>" : `Con acceso <button type="button" class="ghost" data-a="uact" data-id="${u.id}" data-v="">Quitar acceso</button>`}
   ${u.id === cur ? "" : `<details class="pwd"><summary>Cambiar cargo</summary><form class="rolf ret" data-id="${u.id}"><select name="role" id="ro-${u.id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === u.role ? " selected" : ""}>${v}</option>`).join("")}</select><span data-solo="personal"${u.role === "personal" ? "" : " hidden"}><select name="area" id="ra-${u.id}"${u.role === "personal" ? "" : " disabled"}><option value="">Área</option>${Object.keys(S.areas).map((a) => `<option${a === u.area ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></span><span data-solo="externo"${u.role === "externo" ? "" : " hidden"}><input name="empresa" id="re-${u.id}" placeholder="Empresa" value="${esc(u.empresa)}"${u.role === "externo" ? "" : " disabled"}><input type="date" name="vence" id="rv-${u.id}" aria-label="Acceso hasta" value="${esc(u.vence)}" required${u.role === "externo" ? "" : " disabled"}></span><button>Guardar</button></form></details>`}
+  ${S.conIngreso ? `<details class="pwd"><summary>Fecha de ingreso${u.ingreso ? ": " + fdate(u.ingreso).replace(/^\S+ /, "") + " " + u.ingreso.slice(0, 4) : ""}</summary><form class="ingf ret" data-id="${u.id}"><input type="date" name="ingreso" id="in-${u.id}" aria-label="Fecha de ingreso" max="${ymd(now())}" value="${u.ingreso}"><button>Guardar</button></form></details>` : ""}
   <details class="pwd"><summary>Cambiar clave</summary><form class="pwdf ret" data-id="${u.id}"><input name="clave" id="pw-${u.id}" type="text" minlength="8" placeholder="Nueva clave (8 o más)" required autocomplete="off"><button>Guardar</button></form></details></td></tr>`).join("")}</tbody></table>`, si = S.users.filter((u) => u.activo), no = S.users.filter((u) => !u.activo);
   return `<h2>Usuarios (${si.length})</h2><p class="mut" style="margin-top:-4px">Solo el administrador ve esta pantalla.</p>${tabla(si)}
   ${no.length ? `<details class="card fila" style="margin-top:16px"><summary><span><b>Ya no trabajan aquí (${no.length})</b><small>No pueden entrar. Lo que anotaron se mantiene.</small></span></summary>${no.map((x) => `<div class="item"><div><b>${esc(x.name)}</b><br><small>${ROLES[x.role]}${x.area ? " · " + esc(x.area) : ""} · usuario ${esc(x.user)}</small></div><button type="button" class="ghost" data-a="uact" data-id="${x.id}" data-v="1">Devolver acceso</button></div>`).join("")}</details>` : ""}
@@ -808,9 +865,9 @@ function chrome() {
   const u = me(); if (!u) return;
   const tb = tabsDe(u);
   document.documentElement.toggleAttribute("data-big", big); $("#bigb").textContent = big ? "Letra normal" : "Letra grande";
-  $("#who").textContent = `${u.name} · ${ROLES[u.role]}${u.area ? " · " + u.area : ""}`;
+  $("#who").innerHTML = `${ava(u.id)}<span>${esc(u.name)} · ${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}</span>`;
   const a = alerts(), r = a.filter((x) => x.lv === "r").length, un = unread(u).length, pp = isBoss(u) ? pendPerm().length : 0, st = $("#strip");
-  const cnt = { avisos: un, perm: pp, al: isCons(u) ? a.length : 0 };
+  const cnt = { avisos: un, perm: pp, al: isCons(u) ? a.length : 0, tar: misTar(u).length };
   const ba = BARRA[u.role]; cnt.inicio = Object.keys(cnt).reduce((n, k) => n + (ba.includes(k) ? 0 : cnt[k]), 0);
   $("#tabs").innerHTML = tb.map(([k, l]) => `<button type="button" class="${ba.includes(k) ? "bar" : ""}" data-a="tab" data-t="${k}" aria-current="${k === tab}">${ico(k)}<span class="lg">${l}</span><span class="co">${CORTO[k] || l}</span>${cnt[k] ? `<span class="cnt${k === "inicio" ? " solo" : ""}">${cnt[k]}</span>` : ""}</button>`).join("");
   const parts = [], go = [];
@@ -822,7 +879,7 @@ function chrome() {
 }
 // Lo que alguien escribió y aún no envía se conserva al cambiar de pantalla, al actualizar o si falla el guardado.
 // Vive solo en la memoria: se borra al enviar, al salir o al cerrar la app.
-const BORR = ["f-turno", "f-est", "f-vis", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm"];
+const BORR = ["f-turno", "f-est", "f-vis", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm", "f-tar"];
 const campos = () => BORR.flatMap((id) => { const f = $("#main #" + id); return f ? [...f.elements].filter((e) => e.id && e.type !== "file" && e.type !== "submit") : []; });
 const marca = (e) => e.type === "checkbox" || e.type === "radio";
 function guardaBorr() {
@@ -877,6 +934,7 @@ async function fn(body) {
 }
 const fd = (f) => Object.fromEntries(new FormData(f));
 const reglas = (c) => q(sb.from("config").update({ reglas: { ...S.rules, ...c } }).eq("id", 1));
+const respTarea = (id, estado, nota) => q(sb.from("tareas").update(estado === "pendiente" ? { estado, nota: null, hecha_por: null, hecha_ts: null } : { estado, nota: nota || null, hecha_por: cur, hecha_ts: iso(now()) }).eq("id", id));
 const guardaFicha = (id, c) => q(sb.from("fichas").upsert({ usuario: id, ...c }));
 // La foto se borra de verdad, no solo de la pantalla.
 const borraFoto = (id) => (ficha(id).foto ? q(sb.storage.from("fotos").remove([ficha(id).foto])) : null);
@@ -926,6 +984,8 @@ async function onSubmit(e) {
   const u = me(); if (!u) return;
   const x = fd(f);
   if (f.classList.contains("rolf")) return act(() => q(sb.from("perfiles").update({ rol: x.role, area: x.role === "personal" ? (x.area || Object.keys(S.areas)[0] || null) : null, empresa: x.role === "externo" ? (x.empresa || "").trim() || null : null, vence: x.role === "externo" ? x.vence || null : null }).eq("id", f.dataset.id)), "Cargo actualizado");
+  if (f.classList.contains("ingf")) return act(() => q(sb.from("perfiles").update({ ingreso: x.ingreso || null }).eq("id", f.dataset.id)), "Fecha de ingreso guardada");
+  if (f.classList.contains("tnof")) return act(() => respTarea(f.dataset.id, "no", x.nota.trim()), "Respuesta enviada a la jefatura");
   if (f.classList.contains("cumf")) {
     if (!x.d !== !x.m || (x.m && +x.d > new Date(2024, +x.m, 0).getDate())) { toast("Revisa el día y el mes"); return; }
     return act(() => guardaFicha(f.dataset.id, { cumple: x.d ? x.m + "-" + x.d : null }), x.d ? "Cumpleaños guardado" : "Cumpleaños quitado");
@@ -961,6 +1021,7 @@ async function onSubmit(e) {
     case "f-rec": return act(() => nuevo("recados", { para: x.para, descripcion: x.desc }), "Recado guardado");
     case "f-rep": { const t = S.areas[u.area] || []; return act(async () => { const fotos = await upload("r-foto"); await nuevo("reportes", { area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos }); tab = "hist"; }, "Reporte enviado a la jefatura"); }
     case "f-av": { const boss = isBoss(u); return act(() => nuevo("avisos", { para: boss ? x.to : "jefatura", titulo: boss ? x.title : "Mensaje de " + u.name, cuerpo: x.body, importante: !!x.important }), "Mensaje enviado"); }
+    case "f-tar": { const que = x.que.trim(); if (!que) { toast("Escribe qué hay que hacer"); return; } return act(() => nuevo("tareas", { para: isBoss(u) ? x.para : cur, que, vence: x.vence || null }), isBoss(u) && x.para !== cur ? "Tarea encargada" : "Tarea guardada"); }
     case "f-perm": return act(() => nuevo("permisos", { tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo }), "Solicitud enviada. Te avisaremos cuando la jefatura responda.");
     case "f-trab": { return act(async () => { const fotos = await upload("t-foto"); await nuevo("reportes", { area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, fotos }); await nuevo("avisos", { para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nQueda pendiente: " + x.pend : ""}${fotos.length ? `\nAdjuntó ${pl(fotos.length, "foto", "fotos")}; están en Reportes del personal.` : ""}` }); tab = "hist"; }, "Trabajo enviado a la jefatura"); }
     case "f-usr": return act(() => fn({ accion: "crear", nombre: x.name, usuario: x.user, clave: x.pass, rol: x.role, area: x.area, empresa: x.empresa, vence: x.vence }), "Usuario creado");
@@ -1043,6 +1104,9 @@ async function onClick(e) {
       if (!on && !confirm(`¿Quitar ${n}? Dejará de verse para todos en el condominio. Lo anotado no se borra.`)) return;
       return act(() => reglas({ mod: { ...S.rules.mod, [k]: on } }), on ? `${n}: agregada` : `${n}: quitada`);
     }
+    case "tok": return act(() => respTarea(id, "hecha"), "Tarea marcada como hecha");
+    case "tre": return act(() => respTarea(id, "pendiente"), "La tarea volvió a pendiente");
+    case "tdel": if (!confirm("¿Borrar esta tarea? Dejará de verla la persona encargada.")) return; return act(() => q(sb.from("tareas").delete().eq("id", id)), "Tarea borrada");
     case "vtipo": visTrab = !!b.dataset.v; render(); return;
     case "visout": return act(() => q(sb.from("visitas").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
     case "nclose": return act(() => q(sb.from("novedades").update({ abierta: false }).eq("id", id)), "Novedad cerrada");
