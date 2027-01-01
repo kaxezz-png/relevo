@@ -39,7 +39,7 @@ const MODS = [
   ["llav", "Llaves", "Inventario por torre o espacio, préstamos y revisión en cada cambio de turno.", ["llav"]],
   ["rec", "Recados", "Mensajes para residentes o proveedores.", ["rec"]],
   ["perm", "Permisos", "Solicitudes del personal y respuesta de la jefatura.", ["perm"]],
-  ["tar", "Tareas", "Tareas asignadas a una persona o a un equipo, con su estado y una foto del resultado.", ["tar"]],
+  ["tar", "Tareas", "Tareas asignadas y trabajos del día, con fotos, horario e historial.", ["tar"]],
   ["per", "Reportes del personal", "Trabajo diario de aseo, jardinería, otras áreas y personal externo, con fotos de antes y después.", ["per", "rep", "trab", "hist"]],
   ["foto", "Fotos del equipo", "Fotografía de cada persona junto a su nombre.", []],
   ["cumple", "Cumpleaños", "Muestra en Inicio los cumpleaños del día.", []]
@@ -63,7 +63,7 @@ const ICO = { inicio: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", turno: "M12 3a9 9 0 1 0 0
 ICO.vis = "M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 8v7M7.5 12.5l4.5-2.5 4.5 2.5M9 21l3-6 3 6"; ICO.fun = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7";
 ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.eq = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"; ICO.perfil = ICO.eq; ICO.eq = ICO.per; ICO.tar = "M6 4h12v17H6zM9 2h6v4H9zM9 13l2 2 4-4"; ICO.llav = "M8 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h9M17 12v4M20.5 12v3"; ICO.enc = "M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2M9 14l2 2 4-4"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
-const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Registrar visitas y personal externo", paq: "Recibir y entregar paquetes", llav: "Prestar, recibir y revisar llaves", enc: "Objetos por entregar a otra persona", nov: "Registrar lo ocurrido", rec: "Registrar y entregar recados", avisos: "Mensajes de jefatura", perm: "Solicitar un permiso", al: "Asuntos por revisar", rep: "Informar las tareas del día", hist: "Mis reportes enviados", trab: "Informar el trabajo realizado", tar: "Mis tareas pendientes", eq: "Personal del condominio", ayuda: "Guía de uso y soporte" };
+const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Registrar visitas y personal externo", paq: "Recibir y entregar paquetes", llav: "Prestar, recibir y revisar llaves", enc: "Objetos por entregar a otra persona", nov: "Registrar lo ocurrido", rec: "Registrar y entregar recados", avisos: "Mensajes de jefatura", perm: "Solicitar un permiso", al: "Asuntos por revisar", rep: "Trabajos de hoy y reporte final", hist: "Mis reportes enviados", trab: "Trabajos de hoy y reporte final", tar: "Mis tareas pendientes", eq: "Personal del condominio", ayuda: "Guía de uso y soporte" };
 const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Asuntos pendientes", inf: "Resumen del día para revisar o enviar", per: "Trabajo realizado por persona", avisos: "Enviar y leer mensajes", rondas: "Días y horas de mayor uso", tar: "Asignar y revisar tareas", llav: "Inventario, préstamos y extravíos", usr: "Agregar o quitar personas", reg: "Plazos, tareas y estacionamientos", fun: "Agregar o quitar funciones" };
 const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
 const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
@@ -126,9 +126,10 @@ const mPark = (r) => ({ id: r.id, plate: r.patente, spot: r.lugar, depto: r.dept
 const mPkg = (r) => ({ id: r.id, depto: r.depto, empresa: r.empresa || "", loc: r.ubicacion || "", obs: r.obs || "", in: ms(r.llegada), out: ms(r.retiro), who: r.retira || "", by: nm(r.por) });
 const mNews = (r) => ({ id: r.id, userId: r.por, ts: ms(r.ts), type: r.tipo, depto: r.depto || "", desc: r.descripcion, accion: r.accion || "", photos: r.fotos || [], open: r.abierta, by: nm(r.por) });
 const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
-const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], antes: r.fotos_antes || [], empresa: r.empresa || "", lugar: r.lugar || "" });
+const mJob = (j) => ({ id: j.id, que: j.que, est: j.est, nota: j.nota || "", ini: ms(j.ini), fin: ms(j.fin), por: j.por || "", photos: j.fotos || [], antes: j.antes || [] });
+const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], antes: r.fotos_antes || [], empresa: r.empresa || "", lugar: r.lugar || "", jobs: (r.trabajos || []).map(mJob) });
 const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
-const mTar = (r) => ({ id: r.id, ts: ms(r.ts), from: r.de, to: r.para, que: r.que, vence: r.vence || "", estado: r.estado, nota: r.nota || "", byId: r.hecha_por, by: r.hecha_por ? nm(r.hecha_por) : "", byTs: ms(r.hecha_ts), photos: r.fotos || [], antes: r.fotos_antes || [], pide: !!r.pide_foto });
+const mTar = (r) => ({ id: r.id, ts: ms(r.ts), from: r.de, to: r.para, que: r.que, vence: r.vence || "", estado: r.estado, nota: r.nota || "", byId: r.hecha_por, by: r.hecha_por ? nm(r.hecha_por) : "", byTs: ms(r.hecha_ts), photos: r.fotos || [], antes: r.fotos_antes || [], pide: !!r.pide_foto, ini: ms(r.inicio), iniBy: r.inicio_por || "" });
 const mKey = (r) => ({ id: r.id, g: r.grupo, n: r.nombre || "", cant: r.cantidad, on: r.activa });
 const mMov = (r) => ({ id: r.id, ts: ms(r.ts), key: r.llave, ext: r.tipo === "extravio", cant: r.cantidad, cual: r.cual || "", who: r.quien || "", dep: r.depto || "", nota: r.nota || "", by: nm(r.por), end: ms(r.cierre), endBy: r.cierre_por ? nm(r.cierre_por) : "", perd: !!r.perdida });
 // Revisión del cambio de turno. Cada línea: t ("l" llave o "e" encargo), id, g grupo, n nombre, e esperadas, h las que hay.
@@ -142,13 +143,13 @@ async function todas(consulta) {
   const out = [];
   for (let i = 0; ; i += 1000) { const r = await q(consulta().range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; }
 }
-// Si falta correr la actualización 8, 9 o 10 en Supabase, la app sigue funcionando y la pantalla lo avisa.
+// Si falta correr alguna actualización en Supabase, la app sigue funcionando y la pantalla lo avisa.
 const sinTabla = (e) => { if (e.code === "PGRST205" || e.code === "42P01") return null; throw e; };
 async function load() {
   const perfiles = await q(sb.from("perfiles").select("*").order("nombre"));
   // Se arma en N y recién al final reemplaza a S: así se puede tocar la app mientras recarga,
   // y si se corta internet a la mitad quedan los datos anteriores.
-  const N = { users: perfiles.map((p) => ({ id: p.id, user: p.usuario, name: p.nombre, role: p.rol, area: p.area || "", activo: p.activo, vence: p.vence || "", empresa: p.empresa || "", ingreso: p.ingreso || "" })), conIngreso: perfiles.some((p) => "ingreso" in p) };
+  const N = { users: perfiles.map((p) => ({ id: p.id, user: p.usuario, name: p.nombre, role: p.rol, area: p.area || "", activo: p.activo, vence: p.vence || "", empresa: p.empresa || "", ingreso: p.ingreso || "", enc: !!p.encargado && (p.rol === "personal" || p.rol === "externo") })), conIngreso: perfiles.some((p) => "ingreso" in p), conEnc: perfiles.some((p) => "encargado" in p) };
   gente = N.users;
   const yo = gente.find((x) => x.id === cur);
   if (!yo) throw new Error("Su usuario no tiene perfil. Comuníquese con el administrador.");
@@ -193,14 +194,17 @@ async function load() {
 async function loadDay(d) {
   const a = iso(dateMs(d)), b = iso(dateMs(d) + D);
   const rng = (t, c, k) => k && !activa(k) ? [] : q(sb.from(t).select("*").gte(c, a).lt(c, b));
-  const [tu, es, e1, e2, no, re, rp, p1, p2_, ro, vi, lr, l1, l2, c1, c2] = await Promise.all([
+  const [tu, es, e1, e2, no, re, rp, p1, p2_, ro, vi, lr, tt, l1, l2, c1, c2] = await Promise.all([
     rng("turnos", "ts"), rng("estacionamientos", "entrada", "est"), rng("encomiendas", "llegada", "paq"), rng("encomiendas", "retiro", "paq"),
     rng("novedades", "ts"), rng("recados", "ts", "rec"), rng("reportes", "ts", "per"), rng("permisos", "ts", "perm"), rng("permisos", "resp_ts", "perm"), rng("rondas", "ts", "est"),
-    activa("vis") ? rng("visitas", "entrada").catch(sinTabla) : [], S.revs.length ? rng("revisiones", "ts") : [],
+    activa("vis") ? rng("visitas", "entrada").catch(sinTabla) : [], S.revs.length ? rng("revisiones", "ts") : [], activa("tar") && S.tareas ? rng("tareas", "hecha_ts") : [],
     ...["ts", "cierre"].map((c) => (activa("llav") && S.llaves ? rng("llaves_mov", c) : [])), ...["ts", "entrega"].map((c) => (activa("enc") && S.encargos ? rng("encargos", c) : []))
   ]);
   const uniq = (l) => [...new Map(l.map((r) => [r.id, r])).values()];
   DAY = { d, shifts: tu.map(mShift), park: es.map(mPark).sort((x, y) => x.in - y.in), pkgs: uniq([...e1, ...e2]).map(mPkg), news: no.map(mNews).sort((x, y) => x.ts - y.ts), rec: re.map(mRec), reps: rp.map(mRep), perm: uniq([...p1, ...p2_]).map(mPerm), rondas: ro.map(mRonda).sort((x, y) => x.ts - y.ts), vis: (vi || []).map(mVis).sort((x, y) => x.in - y.in), revs: lr.map(mRev).sort((x, y) => x.ts - y.ts), encs: uniq([...c1, ...c2]).map(mEnc).sort((x, y) => x.in - y.in), lmov: uniq([...l1, ...l2]).map(mMov).filter((m) => llav(m.key)).sort((x, y) => x.ts - y.ts) };
+  // Las tareas que ya van dentro de un reporte no se repiten en el informe.
+  const ya = new Set(DAY.reps.flatMap((x) => x.jobs.filter((j) => j.est !== "pendiente").map((j) => j.id)));
+  DAY.tar = tt.map(mTar).filter((x) => x.estado !== "pendiente" && !ya.has(x.id)).sort((x, y) => x.byTs - y.byTs);
 }
 
 // ---------- Alertas automáticas ----------
@@ -282,14 +286,14 @@ const antesDespues = (a, d) => `${photoField(a, "Antes (opcional)")}${photoField
 const thumbs = (a, alt = "Foto adjunta") => (a && a.length ? `<div class="thumbs">${a.map((p) => `<button type="button" class="th" data-a="ver" aria-label="Ampliar: ${alt}"><img data-path="${esc(p)}"${urls[p] ? ` src="${esc(urls[p])}"` : ""} alt="${alt}"></button>`).join("")}</div>` : "");
 // Con fotos de antes, se muestran las dos columnas para comparar.
 const comparaFotos = (x) => (x.antes.length ? `<div class="ad"><div><small>Antes</small>${thumbs(x.antes, "Foto de antes")}</div><div><small>Después</small>${thumbs(x.photos, "Foto de después") || '<p class="mut">Sin foto</p>'}</div></div>` : thumbs(x.photos));
-const nFotos = (x) => x.photos.length + (x.antes || []).length;
+const nFotos = (x) => x.photos.length + (x.antes || []).length + (x.jobs || []).reduce((n, j) => n + nFotos(j), 0);
 function verFoto(im) {
   const d = document.createElement("dialog"); d.className = "visor"; d.setAttribute("aria-label", im.alt);
   d.innerHTML = `<img src="${esc(im.src)}" alt="${esc(im.alt)}"><button type="button">Cerrar</button>`;
   document.body.append(d); d.addEventListener("click", () => d.close()); d.addEventListener("close", () => d.remove()); d.showModal();
 }
 // La foto de "antes" se sube al elegirla y el celular recuerda su ruta: la de "después" puede tomarse horas más tarde.
-const esAntes = (k) => k === "r-antes" || k === "t-antes" || k.startsWith("ka-"), AK = () => "relevo-antes-" + cur;
+const esAntes = (k) => ["r-antes", "t-antes", "j-antes"].includes(k) || k.startsWith("ka-"), AK = () => "relevo-antes-" + cur;
 function cargaAntes() {
   try { Object.entries(JSON.parse(localStorage.getItem(AK()) || "{}")).forEach(([k, l]) => { pend[k] = l.filter((f) => now() - f.ts < (k.startsWith("ka-") ? 60 : 3) * D); }); } catch (e) {}
 }
@@ -372,24 +376,98 @@ function fichaForm(p) {
   ${activa("cumple") ? `<form class="cumf" data-id="${p.id}"${activa("foto") ? ' style="margin-top:14px"' : ""}><div class="row"><label>${mia ? "Mi cumpleaños" : "Cumpleaños"}: día<select name="d" id="cd-${p.id}">${op("", "Sin dato", d)}${Array.from({ length: 31 }, (_, i) => op(p2(i + 1), i + 1, d)).join("")}</select></label><label>Mes<select name="m" id="cm-${p.id}">${op("", "Sin dato", m)}${MESES.map((x, i) => op(p2(i + 1), x, m)).join("")}</select></label></div><button>Guardar cumpleaños</button></form>` : ""}`;
 }
 
+// Reportes que la jefatura aún no ha abierto en este celular. La primera vez cuenta el último día.
+const VK = () => "relevo-rep-" + cur;
+const repNuevos = (u) => { if (!isBoss(u)) return 0; let v = 0; try { v = +localStorage.getItem(VK()) || 0; } catch (e) {} return S.reports.filter((r) => r.ts > (v || now() - D) && r.userId !== cur).length; };
+
 // ---------- Tareas y Mi perfil ----------
 const esMia = (x, u) => x.to === u.id || (x.to === "conserjeria" && isTurno(u)) || (x.to === "personal" && u.role === "personal");
 const misTar = (u) => (S.tareas || []).filter((x) => x.estado === "pendiente" && esMia(x, u)).sort((a, b) => (a.vence || "9").localeCompare(b.vence || "9") || a.ts - b.ts);
+// Equipo de quien está a cargo: las personas de su área o, si es externo, de su empresa.
+const equipo = (u) => (u.enc ? S.users.filter((x) => x.activo && x.id !== u.id && x.role === u.role && (u.role === "personal" ? u.area && x.area === u.area : u.empresa && x.empresa.toLowerCase() === u.empresa.toLowerCase())) : []);
+const areaTxt = (u) => (u.area ? " · " + esc(u.area) : "") + (u.enc ? " · A cargo del equipo" : "");
 const cuando = (d) => (d === ymd(now()) ? "hoy" : d === ymd(now() + D) ? "mañana" : "el " + fdate(d));
 const atrasada = (x) => x.estado === "pendiente" && x.vence && x.vence < ymd(now());
 const tarBadge = (x) => { const [c, l] = x.estado === "hecha" ? ["g", "Realizada"] : x.estado === "no" ? ["r", "No realizada"] : atrasada(x) ? ["r", "Atrasada"] : ["y", "Pendiente"]; return `<span class="badge ${c}">${l}</span>`; };
+const propia = (x) => x.from === x.to;
+const desde = (t) => (ymd(t) === ymd(now()) ? "a las " + hm(t) : "el " + dt(t));
 function tarCard(x) {
-  const u = me(), de = [x.from === u.id ? "Registrada por usted" : "De " + esc(nm(x.from)), x.to !== u.id ? "para " + esc(toLabel(x.to)) : "", x.vence ? "para " + cuando(x.vence) : ""].filter(Boolean).join(" · ");
-  return `<div class="card"><b>${esc(x.que)}</b>${atrasada(x) ? " " + tarBadge(x) : ""}<br><small>${ava(x.from)}${de}</small>
-  <details class="pwd fot"${x.pide || (pend["ka-" + x.id] || []).length || (pend["kd-" + x.id] || []).length ? " open" : ""}><summary>${x.pide ? "<b>Requiere una foto del resultado</b>" : "Agregar fotos"}</summary><div style="margin-top:8px">${antesDespues("ka-" + x.id, "kd-" + x.id)}</div></details>
+  const u = me(), kA = "ka-" + x.id, kD = "kd-" + x.id, hay = (k) => (pend[k] || []).length;
+  const de = [propia(x) ? (x.ini ? "" : "Registrada por usted") : "De " + esc(nm(x.from)), x.to !== u.id ? "para " + esc(toLabel(x.to)) : "", x.vence ? "para " + cuando(x.vence) : "", x.ini ? `Inicio ${desde(x.ini)}${x.iniBy && x.iniBy !== u.id ? ", " + esc(nm(x.iniBy)) : ""}` : ""].filter(Boolean).join(" · ");
+  return `<div class="card"><b>${esc(x.que)}</b>${atrasada(x) ? " " + tarBadge(x) : x.ini ? ' <span class="badge">En curso</span>' : ""}<br><small>${propia(x) ? "" : ava(x.from)}${de}</small>
+  <details class="pwd fot"${x.pide || x.ini || hay(kA) || hay(kD) ? " open" : ""}><summary>${x.pide ? "<b>Requiere una foto del resultado</b>" : x.ini ? "Fotos" : "Agregar fotos"}</summary><div style="margin-top:8px">${x.antes.length ? `<div class="phf"><b>Antes</b><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">${thumbs(x.antes, "Foto de antes")}<button type="button" class="ghost" style="flex:none;white-space:nowrap" data-a="antq" data-id="${x.id}">Quitar ${x.antes.length > 1 ? "fotos" : "foto"}</button></div></div>${photoField(kD, "Después")}` : antesDespues(kA, kD)}</div></details>
   <div class="btns" style="margin-top:12px"><button type="button" class="ok" data-a="tok" data-id="${x.id}">Marcar realizada</button></div>
-  <details class="pwd"><summary>No se pudo realizar</summary><form class="tnof ret" data-id="${x.id}"><input name="nota" id="tn-${x.id}" placeholder="¿Por qué?" required autocomplete="off"><button>Enviar</button></form></details></div>`;
+  <details class="pwd"><summary>No se pudo realizar</summary><form class="tnof ret" data-id="${x.id}"><input name="nota" id="tn-${x.id}" placeholder="¿Por qué?" required autocomplete="off"><button>Enviar</button></form>${propia(x) ? `<button type="button" class="ghost" data-a="tdel" data-id="${x.id}" style="margin-top:10px">Quitar: se registró por error</button>` : ""}</details></div>`;
 }
 function tarTabla(l) {
-  const u = me(), boss = isBoss(u);
-  return `<table class="stack"><thead><tr><th>Tarea</th><th>Para</th><th>Estado</th></tr></thead><tbody>${l.map((x) => `<tr><td><b>${esc(x.que)}</b>${x.vence ? `<br><small>Para ${cuando(x.vence)}</small>` : ""}${x.estado === "pendiente" && x.pide ? "<br><small>Requiere una foto</small>" : ""}${x.estado === "pendiente" ? "" : comparaFotos(x)}</td><td>${esc(toLabel(x.to))}</td><td>${tarBadge(x)}${x.estado === "pendiente" ? "" : `<br><small>${esc(x.by)} · ${dt(x.byTs)}${x.nota ? "<br>" + esc(x.nota) : ""}</small>`}
-  ${x.estado === "pendiente" ? (boss ? `<br><button type="button" class="ghost" data-a="tdel" data-id="${x.id}" style="margin-top:8px">Borrar</button>` : "") : boss || x.byId === u.id ? `<br><button type="button" class="ghost" data-a="tre" data-id="${x.id}" style="margin-top:8px">${x.byId === u.id ? "Deshacer" : "Reasignar"}</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
+  const u = me(), boss = isBoss(u), bt = (a, t, x) => `<button type="button" class="ghost" data-a="${a}" data-id="${x.id}">${t}</button>`;
+  return `<table class="stack"><thead><tr><th>Tarea</th><th>Para</th><th>Estado</th></tr></thead><tbody>${l.map((x) => { const p = x.estado === "pendiente"; return `<tr><td><b>${esc(x.que)}</b>${x.vence ? `<br><small>Para ${cuando(x.vence)}</small>` : ""}${p && x.pide ? "<br><small>Requiere una foto</small>" : ""}${p ? (x.antes.length ? thumbs(x.antes, "Foto de antes") : "") : comparaFotos(x)}</td><td>${esc(toLabel(x.to))}</td><td>${p && x.ini && !atrasada(x) ? `<span class="badge">En curso</span><br><small>Inicio ${desde(x.ini)}</small>` : tarBadge(x)}${p ? "" : `<br><small>${esc(x.by)} · ${horario(x.ini, x.byTs)}${x.nota ? "<br>" + esc(x.nota) : ""}</small>`}
+  <div class="bts">${p ? (boss || x.from === u.id ? bt("tdel", "Borrar", x) : "") : x.byId === u.id ? bt("tre", "Deshacer", x) : boss ? bt("tre", "Reasignar", x) : ""}${bt("this", "Historial", x)}</div></td></tr>`; }).join("")}</tbody></table>`;
 }
+// "31 dic 09:10 a 11:40" si se sabe cuándo empezó; si no, solo la hora de término.
+const horario = (a, b) => (a && b ? `${dt(a)} a ${ymd(a) === ymd(b) ? hm(b) : dt(b)}` : b ? dt(b) : a ? "Inicio " + dt(a) : "");
+
+// Tareas frecuentes: las mismas palabras, de las últimas semanas. Ahorra escribirlas de nuevo.
+function frecuentes(ids) {
+  const m = {};
+  (S.tareas || []).filter((x) => !ids || ids.includes(x.to) || ids.includes(x.byId)).forEach((x) => { const k = x.que.trim().toLowerCase().replace(/[.\s]+$/, ""), o = (m[k] = m[k] || { n: 0, ts: 0 }); o.n++; if (x.ts > o.ts) Object.assign(o, { ts: x.ts, que: x.que, to: x.to, pide: x.pide }); });
+  return Object.values(m).sort((a, b) => b.n - a.n || b.ts - a.ts).slice(0, 15);
+}
+const frecSel = (id, l) => (l.length ? `<label>Usar una tarea anterior (opcional)<select id="${id}" data-frec="${id}"><option value="">Escribir una nueva</option>${l.map((o) => `<option data-to="${esc(o.to)}" data-pide="${o.pide ? 1 : ""}" value="${esc(o.que)}">${esc(o.que)}${o.n > 1 ? ` (${o.n} veces)` : ""}</option>`).join("")}</select></label>` : "");
+function usaFrec(t) {
+  const o = t.selectedOptions[0], job = t.id === "j-frec", c = $(job ? "#j-que" : "#ta-que"); c.value = t.value;
+  if (job || !t.value) return;
+  const p = $("#ta-para"), f = $("#ta-foto"); if (p && [...p.options].some((x) => x.value === o.dataset.to)) p.value = o.dataset.to; if (f) f.checked = !!o.dataset.pide;
+}
+
+// Historial: lo escribe la base de datos y no se puede modificar.
+async function verHist(id) {
+  let c = sb.from("tareas_hist").select("*"); c = id ? c.eq("tarea", id) : c.limit(120);
+  const l = await q(c.order("ts", { ascending: !!id }).order("id", { ascending: !!id })), x = l[l.length - 1];
+  const TXT = { asignada: (h) => (h.por === h.para ? `Registrada por ${nm(h.por)}` : `Asignada por ${nm(h.por)} a ${toLabel(h.para)}`), iniciada: (h) => `Iniciada por ${nm(h.por)}`, realizada: (h) => `Realizada por ${nm(h.por)}`, "no realizada": (h) => `No realizada, según ${nm(h.por)}`, reabierta: (h) => `Vuelta a pendiente por ${nm(h.por)}`, borrada: (h) => `Borrada por ${nm(h.por)}` };
+  hoja(id ? "Historial de la tarea" : "Historial de tareas", `${id && x ? `<p><b>${esc(x.que)}</b></p>` : ""}<ol class="hist">${l.map((h) => `<li><small>${dt(ms(h.ts))}</small><br>${id ? "" : `<b>${esc(h.que)}</b><br>`}${esc(TXT[h.evento](h))}${h.nota ? `<br>Motivo: ${esc(h.nota)}` : ""}${h.evento === "realizada" || h.evento === "no realizada" ? comparaFotos({ antes: h.fotos_antes, photos: h.fotos }) : h.evento === "iniciada" ? thumbs(h.fotos_antes, "Foto de antes") : ""}</li>`).join("") || "<li>Sin registros.</li>"}</ol><p class="mut">Cada paso queda registrado con su hora y no se puede modificar.</p>`);
+  fillPhotos();
+}
+function hoja(t, h) {
+  const d = document.createElement("dialog"); d.className = "hoja"; d.setAttribute("aria-label", t);
+  d.innerHTML = `<h3>${t}</h3>${h}<button type="button" class="pk" data-cierra style="width:100%">Cerrar</button>`;
+  document.body.append(d); d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-cierra]")) d.close(); }); d.addEventListener("close", () => d.remove()); d.showModal();
+}
+
+// ---------- Trabajos del día y reporte final ----------
+// Al enviar el reporte final se incluyen los trabajos respondidos hoy que no se han informado, y los que siguen en curso o vencen hoy.
+const MOTIVOS = ["No correspondía hoy", "Faltó tiempo", "Faltaron materiales", "Por el clima", "Otro motivo, en Observaciones"];
+const delDia = (t) => t && (ymd(t) === ymd(now()) || now() - t < 12 * H);
+function delReporte(u) {
+  const hoy = ymd(now()), g = [u.id, ...equipo(u).map((x) => x.id)], ya = (x) => S.reports.some((r) => r.jobs.some((j) => j.id === x.id && j.est !== "pendiente" && j.fin === x.byTs));
+  const t = (activa("tar") && S.tareas) || [];
+  return [...t.filter((x) => x.estado !== "pendiente" && g.includes(x.byId) && delDia(x.byTs) && !ya(x)).sort((a, b) => a.byTs - b.byTs),
+    ...t.filter((x) => x.estado === "pendiente" && (g.includes(x.to) || g.includes(x.iniBy)) && (x.ini || (x.vence && x.vence <= hoy)))];
+}
+const deTarea = (x) => { const quien = x.estado === "pendiente" ? x.iniBy || x.to : x.byId; return { id: x.id, que: x.que, est: x.estado, ...(x.nota ? { nota: x.nota } : {}), ...(x.ini ? { ini: iso(x.ini) } : {}), ...(x.byTs ? { fin: iso(x.byTs) } : {}), ...(quien !== cur ? { por: quien } : {}), antes: x.antes, fotos: x.photos }; };
+const jobHTML = (j) => `<div class="job"><b>${j.est === "hecha" ? "✔" : j.est === "no" ? "✗" : "○"} ${esc(j.que)}</b>${j.est === "pendiente" ? ' <span class="badge y">Pendiente</span>' : j.est === "no" ? ' <span class="badge r">No realizado</span>' : ""}<br><small>${[j.por ? esc(nm(j.por)) : "", horario(j.ini, j.fin)].filter(Boolean).join(" · ")}</small>${j.nota ? `<p><b>Motivo:</b> ${esc(j.nota)}</p>` : ""}${comparaFotos(j)}</div>`;
+const jobTxt = (j) => `${j.que.replace(/[.\s]+$/, "")} (${j.est === "hecha" ? "realizado" : j.est === "no" ? "no realizado" + (j.nota ? ": " + j.nota.replace(/[.\s]+$/, "") : "") : "pendiente"}${j.ini && j.fin ? `, ${hm(j.ini)} a ${hm(j.fin)}` : j.fin ? `, ${hm(j.fin)}` : ""}${j.por ? ", " + nm(j.por) : ""})`;
+function jornada(u) {
+  if (!S.tareas || !activa("tar")) return "";
+  const pen = misTar(u).sort((a, b) => (b.ini ? 1 : 0) - (a.ini ? 1 : 0)), ya = delReporte(u).filter((x) => x.estado !== "pendiente"), g = equipo(u);
+  return `<h2>Trabajos de hoy${u.area ? " · " + esc(u.area) : u.empresa ? " · " + esc(u.empresa) : ""}</h2>
+  <details class="card fila"${pen.length || ya.length ? "" : " open"}><summary><span><b>Iniciar un trabajo</b><small>Con una foto de cómo está el lugar</small></span></summary><form id="f-job">
+  ${frecSel("j-frec", frecuentes([u.id, ...g.map((x) => x.id)]))}
+  <label>Trabajo<input id="j-que" name="que" required maxlength="400" placeholder="Ej.: desmalezar la entrada" autocomplete="off"></label>
+  ${photoField("j-antes", "Antes (opcional)")}<p class="mut" style="margin:-4px 0 14px">Fotografíe el lugar de trabajo, sin personas. Al terminar se agrega la foto de Después.</p>
+  <button class="pk" style="width:100%">Iniciar trabajo</button></form></details>
+  ${pen.map(tarCard).join("")}
+  ${ya.length ? `<div class="card"><b>Listos para el reporte final (${ya.length})</b>${ya.map((x) => jobHTML(mJob(deTarea(x)))).join("")}</div>` : ""}`;
+}
+const incluye = (l) => { const h = l.filter((x) => x.estado !== "pendiente").length, p = l.length - h; return l.length ? `<p class="warn g">Se ${l.length > 1 ? "incluyen" : "incluye"} automáticamente: ${[h ? pl(h, "trabajo terminado", "trabajos terminados") : "", p ? pl(p, "pendiente", "pendientes") : ""].filter(Boolean).join(" y ")}.</p>` : ""; };
+const fotosRep = (a, d) => `<details class="pwd fot"${(pend[a] || []).length || (pend[d] || []).length ? " open" : ""}><summary>Agregar fotos generales</summary><div style="margin-top:8px">${antesDespues(a, d)}</div></details>`;
+// Muestra el motivo solo en lo que no se marcó, y recién al enviar o si ya se había elegido uno.
+function motivos(todos) {
+  let falta = null;
+  document.querySelectorAll("#f-rep .mot").forEach((m) => { const c = $("#rt-" + m.dataset.i); m.hidden = c.checked || !(todos || m.value); m.disabled = c.checked; if (!c.checked && !m.value && !falta) falta = m; });
+  return falta;
+}
+
 // Cuánto tiempo lleva desde una fecha: "2 años y 9 meses".
 function tiempoTxt(s) {
   const a = new Date(dateMs(s)), h = new Date(); let m = (h.getFullYear() - a.getFullYear()) * 12 + h.getMonth() - a.getMonth(); if (h.getDate() < a.getDate()) m--;
@@ -428,14 +506,16 @@ function permCard(p, act) {
   ${p.estado !== "pendiente" ? `<p style="margin:8px 0 0"><small>${l} por ${esc(p.respBy)} el ${dt(p.respTs)}${p.resp ? " · Comentario: " + esc(p.resp) : ""}</small></p>` : ""}
   ${act ? `<label style="margin-top:12px">Comentario para ${esc(p.name.split(" ")[0])} (opcional)<input id="pc-${p.id}"></label><div class="btns"><button type="button" class="ok" data-a="papr" data-id="${p.id}">Aprobar</button><button type="button" class="ghost" data-a="prech" data-id="${p.id}">Rechazar</button></div>` : ""}</div>`;
 }
-const repCard = (r) => r.empresa || r.lugar ? `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.empresa || "Personal externo")} <span class="tag">Trabajo externo</span> <small>${dt(r.ts)}</small>${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}<p><b>Trabajo realizado:</b> ${esc(r.extra)}</p>${r.obs ? `<p><b>Queda pendiente:</b> ${esc(r.obs)}</p>` : ""}${comparaFotos(r)}</div>` : `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.area)} <small>${dt(r.ts)}</small><div class="chk">${r.tasks.map(([t, d]) => `<label>${d ? "✔" : "✗"} ${esc(t)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}${comparaFotos(r)}</div>`;
+const repCuerpo = (r) => `${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}${r.jobs.map(jobHTML).join("")}${r.tasks.length ? `<div class="chk">${r.tasks.map(([t, d, m]) => `<label>${d ? "✔" : "✗"} <span>${esc(t)}${m ? `<br><small>${esc(m)}</small>` : ""}</span></label>`).join("")}</div>` : ""}
+  ${r.extra ? `<p><b>${r.empresa || r.lugar ? "Trabajo realizado" : "Otras"}:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>${r.empresa || r.lugar ? "Queda pendiente" : "Obs."}:</b> ${esc(r.obs)}</p>` : ""}${comparaFotos(r)}`;
+const repCard = (r) => `<div class="card"><b>${esc(r.name)}</b> · ${r.empresa || r.lugar ? `${esc(r.empresa || "Personal externo")} <span class="tag">Trabajo externo</span>` : esc(r.area)} <small>${dt(r.ts)}</small>${repCuerpo(r)}</div>`;
 
 // Reporte en una línea: se abre al tocarlo.
 function repFila(r) {
-  const ext = r.empresa || r.lugar, ok = r.tasks.filter((x) => x[1]).length, n = r.tasks.length;
-  const extra = [r.obs ? (ext ? "queda pendiente" : "con observación") : "", nFotos(r) ? pl(nFotos(r), "foto", "fotos") : ""].filter(Boolean).join(" · ");
+  const ext = r.empresa || r.lugar, nj = r.jobs.length, ok = r.tasks.filter((x) => x[1]).length + r.jobs.filter((j) => j.est === "hecha").length, n = r.tasks.length + nj;
+  const extra = [nj ? pl(nj, "trabajo", "trabajos") : "", r.obs ? (ext ? "queda pendiente" : "con observación") : "", nFotos(r) ? pl(nFotos(r), "foto", "fotos") : ""].filter(Boolean).join(" · ");
   return `<details class="card fila"><summary>${ava(r.userId)}<span><b>${esc(r.name)}</b><small>${esc(ext ? r.empresa || "Personal externo" : r.area)} · ${hm(r.ts)}${extra ? " · " + extra : ""}</small></span>${ext ? '<span class="badge">Externo</span>' : n ? `<span class="badge ${ok < n ? "y" : "g"}">${ok} de ${n}</span>` : ""}</summary>
-  ${ext ? `${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}<p><b>Trabajo realizado:</b> ${esc(r.extra)}</p>${r.obs ? `<p><b>Queda pendiente:</b> ${esc(r.obs)}</p>` : ""}` : `<div class="chk">${r.tasks.map(([x, d]) => `<label>${d ? "✔" : "✗"} ${esc(x)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}`}${comparaFotos(r)}</details>`;
+  ${repCuerpo(r)}</details>`;
 }
 const tile = (k, l, d, n, at) => `<button type="button" class="${n ? "hot" : ""}" ${at || `data-a="tab" data-t="${k}"`}><span>${ico(k)}${n ? `<span class="cnt">${n}</span>` : ""}</span><b>${EN_INICIO[k] || l}</b><small>${d}</small></button>`;
 const letraBtn = () => `<button type="button" class="ghost" data-a="big" style="width:100%;margin:12px 0">${big ? "Letra normal" : "Letra grande"}</button>`;
@@ -640,9 +720,10 @@ const AYUDA = [
   ["llav", "¿Qué hacer si falta una llave?", ["En Registrar salida de una llave, toque Extravío y elija la llave.", "Describa lo ocurrido y toque Registrar extravío. La jefatura lo ve en Alertas.", "Si aparece o se repone, toque Encontrada o repuesta."]],
   ["llav", "¿Cómo registrar el inventario de llaves?", ["Vaya a Agregar llaves al inventario e indique la torre o el espacio.", "Elija Detallar cada llave para controlarlas una por una, o Solo el total para contar las de una torre.", "Toque Agregar al inventario. La revisión aparece en el próximo cambio de turno."], "jefe"],
   ["rec", "¿Cómo registrar un recado?", ["Indique el destinatario y el mensaje.", "Toque Guardar recado.", "Una vez comunicado a la persona, toque Entregado."]],
-  ["rep", "¿Cómo enviar el reporte del día?", ["Marque las tareas que realizó.", "Si quedó algo pendiente o faltan materiales, indíquelo en Observaciones.", "Si lo desea, agregue fotos de antes y después.", "Toque Enviar a la jefatura."]],
-  ["trab", "¿Cómo reportar el trabajo realizado?", ["Indique el lugar y el trabajo realizado.", "Si quedó algo pendiente, indíquelo.", "Si lo desea, agregue fotos de antes y después.", "Toque Enviar a la jefatura."]],
-  ...["rep", "trab"].map((k) => [k, "¿Cómo mostrar el antes y el después de un trabajo?", ["Antes de comenzar, toque Tomar foto en Antes. Se guarda de inmediato y puede cerrar la aplicación.", "Al terminar, tome la foto en Después.", "Toque Enviar a la jefatura. Las dos fotos se muestran juntas."]]),
+  ["rep", "¿Cómo enviar el reporte final del día?", ["Al terminar la jornada, marque la rutina que realizó. Los trabajos del día se incluyen automáticamente.", "Si algo de la rutina no se realizó, elija el motivo.", "Si faltan materiales o queda algo pendiente, indíquelo en Observaciones.", "Toque Enviar reporte final a la jefatura."]],
+  ["trab", "¿Cómo reportar el trabajo realizado?", ["Indique el lugar y el trabajo realizado. Los trabajos iniciados con foto se incluyen automáticamente.", "Si quedó algo pendiente, indíquelo.", "Toque el botón para enviar a la jefatura."]],
+  ...["rep", "trab"].map((k) => [k, "¿Cómo mostrar el antes y el después de un trabajo?", ["Toque Iniciar un trabajo, escriba qué va a hacer y tome la foto en Antes. Puede cerrar la aplicación.", "Al terminar, búsquelo en Trabajos de hoy, tome la foto en Después y toque Marcar realizada.", "Repita con cada trabajo. Todos se incluyen en el reporte final, con su horario y sus fotos."], "tareas"]),
+  ["tar", "¿Cómo asignar tareas a mi equipo?", ["En Asignar una tarea, elija a la persona y describa el trabajo.", "Para comprobarlo, marque Solicitar una foto del resultado.", "El avance se muestra en Pendientes de mi equipo. Los trabajos terminados se incluyen en su reporte final."], "encar"],
   ["hist", "¿Cómo confirmar que el reporte se envió?", ["Abra Mis envíos. Si aparece en la lista, está disponible para la jefatura."]],
   ["perm", "¿Cómo solicitar un permiso?", ["Elija el tipo de permiso y la fecha.", "Indique el motivo, sin diagnósticos ni detalles de salud.", "Toque Enviar solicitud a la jefatura.", "La respuesta se recibe en Avisos y mensajes."], "equipo"],
   ["perm", "¿Cómo responder una solicitud de permiso?", ["Lea la solicitud y, si corresponde, agregue un comentario.", "Toque Aprobar o Rechazar. La persona recibe un mensaje con la respuesta."], "jefe"],
@@ -652,15 +733,17 @@ const AYUDA = [
   ["al", "¿Cómo resolver una alerta?", ["Comience por las graves, que aparecen primero.", "Resuelva la causa: marque la salida del vehículo, entregue el paquete o cierre la novedad.", "La alerta se retira automáticamente. La de patente repetida se mantiene varios días, para revisión de la jefatura."], "equipo"],
   ["al", "¿Qué significan las alertas?", ["Informan de asuntos que superaron un límite o siguen pendientes: paquetes sin retirar, vehículos que excedieron el tiempo máximo o novedades abiertas.", "Se retiran automáticamente cuando conserjería resuelve el asunto. La de patente repetida se mantiene varios días."], "jefe"],
   ["inf", "¿Cómo enviar el informe del día?", ["Elija el día.", "Toque Copiar informe y péguelo en un correo o en WhatsApp."]],
-  ["per", "¿Dónde revisar el trabajo de cada persona?", ["Abra Reportes del personal.", "Toque un nombre para ver sus tareas, observaciones y fotos.", "Toque una foto para ampliarla."]],
+  ["per", "¿Dónde revisar el trabajo de cada persona?", ["Abra Reportes del personal. El número indica los reportes que aún no ha visto.", "Toque un nombre para ver sus trabajos con horario y fotos, la rutina del área y las observaciones.", "Toque una foto para ampliarla."]],
   ["rondas", "¿Cómo interpretar el gráfico de vehículos?", ["Cada barra representa un día o un horario.", "Toque una barra para ver el número exacto."]],
   ["usr", "¿Cómo cambiar la clave de una persona?", ["Busque a la persona y abra Cambiar clave.", "Ingrese una nueva, de 8 caracteres o más, y toque Guardar.", "Entregue la clave en persona."]],
   ["usr", "¿Cómo retirar el acceso de una persona?", ["Busque a la persona y toque Quitar acceso el mismo día en que deja de trabajar.", "La persona ya no podrá ingresar. Sus registros se mantienen con su nombre, como respaldo.", "Si se reincorpora, búsquela en Personal sin acceso y toque Devolver acceso."]],
   ["usr", "¿Cómo agregar personal externo?", ["Si asiste con frecuencia, vaya a Agregar usuario y elija el cargo Personal externo.", "Indique la empresa y la fecha de término del acceso. Después de esa fecha, la persona ya no puede ingresar.", "Solo podrá reportar su trabajo. Si asiste una sola vez, no necesita usuario: conserjería registra su ingreso."]],
+  ["usr", "¿Cómo dejar a una persona a cargo de un equipo?", ["Busque a la persona y abra Cambiar cargo.", "Marque A cargo del equipo de su área o empresa y toque Guardar.", "Podrá asignar tareas a su equipo y ver sus reportes. No ve los de otras áreas."]],
   ["usr", "¿Cómo agregar un usuario?", ["Vaya a Agregar usuario y complete los datos.", "Verifique el cargo: define la información que podrá ver.", "Toque Crear usuario."]],
   ["perfil", "¿Cómo agregar la foto o el cumpleaños?", ["Toque su nombre, arriba, para abrir Mi perfil.", "En Mi foto, elija una imagen o tome una fotografía. Se guarda automáticamente.", "Elija el día y el mes, y toque Guardar cumpleaños. Ambos datos son voluntarios y se pueden quitar."], "ficha"],
   ["tar", "¿Cómo responder una tarea?", ["Si la tarea requiere una foto, agréguela en Después. En Antes puede mostrar cómo estaba el lugar.", "Al completar la tarea, toque Marcar realizada.", "Si no fue posible, toque No se pudo realizar e indique el motivo. La jefatura puede verlo.", "Para corregir una respuesta, búsquela en Tareas respondidas y toque Deshacer."], "equipo"],
-  ["tar", "¿Cómo asignar una tarea?", ["Elija el responsable y describa la tarea.", "Si tiene plazo, indique la fecha. Al vencer, aparece como Atrasada.", "Para comprobar el trabajo, marque Solicitar una foto del resultado.", "Toque Asignar tarea. El estado, el responsable y la hora se muestran en la lista."], "jefe"],
+  ["tar", "¿Cómo asignar una tarea?", ["Elija el responsable y describa la tarea. Si ya la asignó antes, búsquela en Usar una tarea anterior.", "Si tiene plazo, indique la fecha. Al vencer, aparece como Atrasada.", "Para comprobar el trabajo, marque Solicitar una foto del resultado.", "Toque Asignar tarea. El estado, el responsable y la hora se muestran en la lista."], "jefe"],
+  ["tar", "¿Cómo comprobar que una tarea fue asignada?", ["Búsquela en la lista y toque Historial. Muestra quién la asignó, a quién, cuándo se inició y cómo terminó.", "El historial no se puede modificar y se conserva aunque la tarea se borre."], "jefe"],
   ["fun", "¿Cómo agregar o quitar una función?", ["Busque la función en la lista.", "Toque Agregar o Quitar. El cambio se aplica a todo el condominio.", "Al quitarla, los registros se conservan y vuelven a mostrarse si se agrega de nuevo."]],
   ["reg", "¿Cómo cambiar los límites y las tareas?", ["Ajuste los días de paquetes, las horas de visita, las patentes de residentes o las tareas de cada área.", "Toque Guardar reglas."]],
   ["", "¿Cómo corregir un registro?", ["Los registros guardados no se modifican, para mantener su confiabilidad.", "Ingrese un nuevo registro con el dato correcto e indique qué corrige."], "equipo"],
@@ -669,7 +752,7 @@ const AYUDA = [
 ];
 function vAyuda() {
   const u = me(), boss = isBoss(u), tb = tabsDe(u), tiene = (k) => tb.some((t) => t[0] === k), sp = CFG.soporte || {}, wa = String(sp.whatsapp || "").replace(/\D/g, "");
-  const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "ficha" ? conFichas() && u.role !== "externo" : q === "sinclave" ? u.role !== "admin" : q === "rev" ? activa("llav") || activa("enc") : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
+  const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "tareas" ? activa("tar") : q === "encar" ? equipo(u).length > 0 : q === "ficha" ? conFichas() && u.role !== "externo" : q === "sinclave" ? u.role !== "admin" : q === "rev" ? activa("llav") || activa("enc") : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
   const ir = (k) => k ? `<button type="button" class="ghost" ${k === "est" ? 'data-a="estv" data-v="llegadas"' : `data-a="tab" data-t="${k}"`}>Ir a ${EN_INICIO[k] || tb.find((t) => t[0] === k)[1]}</button>` : "";
   return `<h2>Ayuda</h2>
   <div class="card"><h3>Si la aplicación no guarda o no carga</h3><ol class="pasos"><li>Verifique la conexión a internet, por wifi o datos móviles.</li><li>Vuelva a la pantalla e intente guardar de nuevo. El texto se conserva si no ha cerrado la aplicación.</li><li>Si los datos no cargan, toque <b>Menú</b> y luego <b>Actualizar</b>.</li><li>Si el problema continúa, registre en papel, con la hora, e ingrese los datos en Relevo al recuperar la conexión.</li></ol></div>
@@ -729,7 +812,7 @@ const V = {
 inicio() {
   const u = me(), un = unread(u), tb = tabsDe(u).filter(([k]) => k !== "inicio" && k !== "perfil" && (k !== "eq" || isBoss(u))), boss = isBoss(u), al = isCons(u) ? alerts().length : 0;
   const pp = boss ? pendPerm().length : S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
-  const cnt = { avisos: un.length, al, perm: pp, tar: misTar(u).length }, hola = `<button type="button" class="yo" data-a="tab" data-t="perfil">${ava(u.id, 1)}<span><b>Hola, ${esc(u.name.split(" ")[0])}</b><small>Ver mi perfil</small></span></button>`;
+  const cnt = { avisos: un.length, al, perm: pp, tar: misTar(u).length, per: repNuevos(u) }, hola = `<button type="button" class="yo" data-a="tab" data-t="perfil">${ava(u.id, 1)}<span><b>Hola, ${esc(u.name.split(" ")[0])}</b><small>Ver mi perfil</small></span></button>`;
   if (boss) {
     const d = now() - D, s = S.shifts[S.shifts.length - 1], nn = S.news.filter((x) => x.ts >= d).length, nr = S.reports.filter((r) => r.ts >= d).length, na = S.parking.filter((v) => v.in >= d).length, nv = (S.visits || []).filter((v) => v.in >= d && !v.trab).length, nx = (S.visits || []).filter((v) => v.in >= d && v.trab).length;
     return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad registrada", "novedades registradas")}${activa("per") ? " · " + pl(nr, "reporte del personal", "reportes del personal") : ""}${na ? " · " + pl(na, "vehículo de visita", "vehículos de visita") : ""}${nv ? " · " + pl(nv, "visita a pie", "visitas a pie") : ""}${nx ? " · " + pl(nx, "persona externa", "personas externas") : ""}${["hecha", "no"].map((e) => [e, (S.tareas || []).filter((x) => x.estado === e && x.byTs >= d).length]).filter((x) => x[1]).map(([e, n]) => " · " + (e === "no" ? pl(n, "tarea no realizada", "tareas no realizadas") : pl(n, "tarea realizada", "tareas realizadas"))).join("")}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>${cumHTML()}
@@ -756,7 +839,7 @@ perm() {
   if (isBoss(u)) {
     const pen = pendPerm().sort((a, b) => a.ts - b.ts), done = S.permisos.filter((p) => p.estado !== "pendiente").sort((a, b) => b.respTs - a.respTs);
     return `<h2>Solicitudes por responder (${pen.length})</h2>${pen.map((p) => permCard(p, true)).join("") || '<p class="mut">No hay solicitudes pendientes.</p>'}
-    <h2>Tareas respondidas</h2>${done.map((p) => permCard(p)).join("") || '<p class="mut">Ninguna todavía.</p>'}`;
+    <h2>Solicitudes respondidas</h2>${done.map((p) => permCard(p)).join("") || '<p class="mut">Ninguna todavía.</p>'}`;
   }
   const mine = S.permisos.filter((p) => p.userId === u.id).sort((a, b) => b.ts - a.ts);
   return `<h2>Solicitar un permiso</h2><form id="f-perm" class="card">
@@ -939,6 +1022,7 @@ inf() {
   ${activa("llav") ? `<h2>Llaves</h2>${I.lmov.map((m) => `<div class="card"><b>${esc(llMovNom(m))}</b> ${m.ext ? `<span class="badge ${m.end ? "" : "r"}">${m.end ? "Encontrada o repuesta" : "Extraviada"}</span>` : m.end ? "" : '<span class="badge y">En préstamo</span>'}<br><small>${m.ext ? "Extravío registrado" : `Prestada a ${esc(m.who)}${m.dep ? " · " + esc(llDep(m.dep)) : ""}`} el ${dt(m.ts)} · ${esc(m.by)}${m.end ? `<br>${m.ext ? "Resuelto" : m.perd ? "No devuelta" : "Devuelta"} el ${dt(m.end)} · ${esc(m.endBy)}` : ""}</small></div>`).join("") || '<p class="mut">Sin préstamos ni extravíos este día.</p>'}` : ""}
   ${I.revs.length ? `<h2>Revisiones del cambio de turno</h2>${I.revs.map((x) => `<div class="card ${revMal(x).length ? "al r" : ""}"><b>${hm(x.ts)}</b> · ${esc(x.by)}<br>${esc(revTxt(x))}</div>`).join("")}` : ""}
   ${activa("rec") ? `<h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}` : ""}
+  ${I.tar.length ? `<h2>Otras tareas respondidas</h2><div class="card">${I.tar.map((x) => jobHTML({ ...x, est: x.estado, fin: x.byTs, por: x.byId })).join("")}</div>` : ""}
   ${activa("per") ? `<h2>Reportes del personal</h2>${I.reps.map(repFila).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}` : ""}
   ${activa("est") ? `<h2>Registros de estacionamientos de visita</h2>${I.rondas.map((r) => rondaFila(r)).join("") || '<p class="mut">Sin registros este día.</p>'}` : ""}
   ${activa("perm") ? `<h2>Permisos</h2>${I.perm.map((p) => permCard(p)).join("") || '<p class="mut">Sin solicitudes este día.</p>'}` : ""}
@@ -953,24 +1037,25 @@ perfil() {
   if (u.vence) L.push(["Mi acceso", `Hasta el ${fLarga(u.vence)}`]);
   if (S.tareas && activa("tar")) L.push(["Mis tareas", n ? pl(n, "pendiente", "pendientes") : "Sin pendientes", ver("tar")]);
   if (!isBoss(u) && u.role !== "externo" && activa("perm")) L.push(["Mis permisos", pp ? pl(pp, "esperando respuesta", "esperando respuesta") : "Ninguno pendiente", ver("perm")]);
-  return `<h2>Mi perfil</h2><div class="card pers">${ava(u.id, 2)}<div><b class="h">${esc(u.name)}</b><br>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}${u.empresa ? " · " + esc(u.empresa) : ""}<br><small>Usuario: ${esc(u.user)}</small></div></div>
+  return `<h2>Mi perfil</h2><div class="card pers">${ava(u.id, 2)}<div><b class="h">${esc(u.name)}</b><br>${ROLES[u.role]}${areaTxt(u)}${u.empresa ? " · " + esc(u.empresa) : ""}<br><small>Usuario: ${esc(u.user)}</small></div></div>
   ${L.length ? `<div class="card datos">${L.map(([a, b, c]) => `<div><span><small>${a}</small><br>${b}</span>${c || ""}</div>`).join("")}</div>` : ""}
   ${fo ? `<h2>${activa("foto") ? (cc ? "Mi foto y mi cumpleaños" : "Mi foto") : "Mi cumpleaños"}</h2><div class="card">${fichaForm(u)}<p class="mut" style="margin:14px 0 0">Es voluntario. Lo ven el equipo y la jefatura, no los residentes ni el personal externo.${cc ? " Del cumpleaños se guarda el día y el mes, sin el año." : ""}</p></div>
   <button type="button" class="ghost" data-a="tab" data-t="eq" style="width:100%">Ver al equipo</button>` : ""}`;
 },
 tar() {
   if (!S.tareas) return '<h2>Tareas</h2><p class="mut">Para usar estas funciones, ejecute la actualización 9 en Supabase.</p>';
-  const u = me(), boss = isBoss(u), mias = misTar(u), pen = boss ? S.tareas.filter((x) => x.estado === "pendiente").sort((a, b) => (a.vence || "9").localeCompare(b.vence || "9") || a.ts - b.ts) : [], ya = S.tareas.filter((x) => x.estado !== "pendiente").sort((a, b) => b.byTs - a.byTs).slice(0, 40);
-  const op = S.users.filter((x) => x.activo && x.id !== u.id).map((x) => `<option value="${x.id}">${esc(x.name)} (${x.area ? esc(x.area) : ROLES[x.role]})</option>`).join("");
-  const form = `<h2>${boss ? "Asignar una tarea" : "Agregar una tarea personal"}</h2><form id="f-tar" class="card">
-  ${boss ? `<label>Responsable<select id="ta-para" name="para"><option value="conserjeria">Conserjes y guardias</option><option value="personal">Personal de áreas</option>${op}<option value="${u.id}">Para mí</option></select></label>` : ""}
+  const u = me(), boss = isBoss(u), eq = equipo(u), asigna = boss || eq.length > 0, mias = misTar(u), pen = asigna ? S.tareas.filter((x) => x.estado === "pendiente" && (boss || eq.some((p) => p.id === x.to))).sort((a, b) => (a.vence || "9").localeCompare(b.vence || "9") || a.ts - b.ts) : [], ya = S.tareas.filter((x) => x.estado !== "pendiente").sort((a, b) => b.byTs - a.byTs).slice(0, 40);
+  const op = (boss ? S.users.filter((x) => x.activo && x.id !== u.id) : eq).map((x) => `<option value="${x.id}">${esc(x.name)} (${x.area ? esc(x.area) : ROLES[x.role]})</option>`).join("");
+  const form = `<h2>${asigna ? "Asignar una tarea" : "Agregar una tarea personal"}</h2><form id="f-tar" class="card">
+  ${asigna ? frecSel("ta-frec", frecuentes(boss ? null : [u.id, ...eq.map((x) => x.id)])) : ""}
+  ${asigna ? `<label>Responsable<select id="ta-para" name="para">${boss ? '<option value="conserjeria">Conserjes y guardias</option><option value="personal">Personal de áreas</option>' : ""}${op}<option value="${u.id}">Para mí</option></select></label>` : ""}
   <label>Descripción de la tarea<textarea id="ta-que" name="que" required maxlength="400"></textarea></label>
   <label>Plazo (opcional)<input type="date" id="ta-vence" name="vence" min="${ymd(now())}"></label>
-  ${boss ? '<div class="chk"><label><input type="checkbox" id="ta-foto" name="foto"> Solicitar una foto del resultado</label></div><br>' : ""}
-  <button class="pk">${boss ? "Asignar tarea" : "Guardar tarea"}</button><p class="mut" style="margin:12px 0 0">${boss ? "Si es para un equipo, basta con que una persona la haga." : "La jefatura también la puede ver."}</p></form>`;
+  ${asigna ? '<div class="chk"><label><input type="checkbox" id="ta-foto" name="foto"> Solicitar una foto del resultado</label></div><br>' : ""}
+  <button class="pk">${asigna ? "Asignar tarea" : "Guardar tarea"}</button><p class="mut" style="margin:12px 0 0">${boss ? "Si es para un equipo, basta con que una persona la haga." : "La jefatura también la puede ver."}</p></form>`;
   const mi = mias.length || !boss ? `<h2>Mis tareas pendientes (${mias.length})</h2>${mias.map(tarCard).join("") || '<p class="mut">No tiene tareas pendientes.</p>'}` : "";
-  return `${mi}${form}${boss ? `<h2>Pendientes de todos (${pen.length})</h2>${pen.length ? tarTabla(pen) : '<p class="mut">No hay tareas pendientes.</p>'}` : ""}
-  <h2>Tareas respondidas</h2>${ya.length ? tarTabla(ya) : '<p class="mut">Todavía ninguna.</p>'}`;
+  return `${mi}${form}${asigna ? `<h2>Pendientes de ${boss ? "todos" : "mi equipo"} (${pen.length})</h2>${pen.length ? tarTabla(pen) : '<p class="mut">No hay tareas pendientes.</p>'}` : ""}
+  <h2>Tareas respondidas</h2>${ya.length ? tarTabla(ya) : '<p class="mut">Todavía ninguna.</p>'}${boss ? '<button type="button" class="ghost" data-a="this" style="width:100%">Ver historial de tareas</button>' : ""}`;
 },
 eq() {
   if (!S.fichas) return '<h2>Equipo</h2><p class="mut">Para usar esta función, ejecute la actualización 8 en Supabase.</p>';
@@ -983,28 +1068,32 @@ per() {
   return `<h2>Reportes del personal</h2><p class="mut" style="margin-top:-4px">Últimos 30 días. Toque un nombre para ver el detalle.</p>${Object.entries(dias).map(([d, l]) => `<h3 class="dia">${d === ymd(now()) ? "Hoy" : fdate(d)} <small>${pl(l.length, "reporte", "reportes")}</small></h3>${l.map(repFila).join("")}`).join("") || '<p class="mut">Aún no hay reportes.</p>'}`;
 },
 rep() {
-  const u = me(), tasks = S.areas[u.area] || [], hoy = S.reports.some((r) => r.userId === u.id && ymd(r.ts) === ymd(now()));
-  return `<h2>Mi reporte de hoy · ${esc(u.area || "")}</h2>${hoy ? '<p class="mut">Ya envió un reporte hoy. Puede enviar otro si realizó más tareas.</p>' : ""}
-  <form id="f-rep" class="card"><b>Tareas realizadas</b><div class="chk">${tasks.map((t, i) => `<label><input type="checkbox" id="rt-${i}" name="t${i}"> ${esc(t)}</label>`).join("") || '<p class="mut">El administrador aún no ha cargado tareas para su área.</p>'}</div><br>
+  const u = me(), tasks = S.areas[u.area] || [], hoy = S.reports.some((r) => r.userId === u.id && ymd(r.ts) === ymd(now())), l = delReporte(u), jor = jornada(u);
+  return `${jor}<h2>Reporte final del día${jor ? "" : " · " + esc(u.area || "")}</h2>${hoy ? `<p class="mut">Ya envió un reporte hoy. Puede enviar otro${jor ? ": solo incluirá los trabajos nuevos" : " si realizó más tareas"}.</p>` : ""}
+  <form id="f-rep" class="card"><b>Rutina del área</b><div class="chk">${tasks.map((t, i) => `<label><input type="checkbox" id="rt-${i}" name="t${i}"> <span>${esc(t)}</span></label><select class="mot" id="rm-${i}" name="m${i}" data-i="${i}" aria-label="Motivo: ${esc(t)}" hidden><option value="">¿Por qué no se realizó?</option>${MOTIVOS.map((m) => `<option>${m}</option>`).join("")}</select>`).join("") || '<p class="mut">El administrador aún no ha cargado tareas para su área.</p>'}</div><br>
+  ${incluye(l)}
   <label>Otras tareas<input id="r-extra" name="extra" placeholder="Otra tarea realizada"></label>
   <label>Observaciones para la jefatura<textarea id="r-obs" name="obs" placeholder="Pendientes, materiales requeridos y observaciones"></textarea></label>
-  ${antesDespues("r-antes", "r-foto")}
-  <button class="pk" style="width:100%">Enviar a la jefatura</button></form>`;
+  ${fotosRep("r-antes", "r-foto")}
+  <button class="pk" style="width:100%;margin-top:12px">Enviar reporte final a la jefatura</button></form>`;
 },
 trab() {
-  const u = me();
-  return `<h2>Reportar trabajo${u.empresa ? " · " + esc(u.empresa) : ""}</h2><p class="mut" style="margin-top:-4px">Informe a la jefatura qué trabajo realizó hoy en el condominio.</p>
-  <form id="f-trab" class="card">
+  const u = me(), l = delReporte(u), jor = jornada(u), h = l.some((x) => x.estado !== "pendiente");
+  return `${jor}<h2>${jor ? "Reporte final del día" : `Reportar trabajo${u.empresa ? " · " + esc(u.empresa) : ""}`}</h2><p class="mut" style="margin-top:-4px">Informe a la jefatura qué trabajo realizó hoy en el condominio.</p>
+  <form id="f-trab" class="card">${incluye(l)}
   <label>Lugar de trabajo<input id="t-lugar" name="lugar" required placeholder="Ej.: ascensor torre B"></label>
-  <label>Trabajo realizado<textarea id="t-hecho" name="hecho" required placeholder="Ej.: cambié la bomba 2 y probé la presión"></textarea></label>
+  <label>${h ? "Otros trabajos (opcional)" : "Trabajo realizado"}<textarea id="t-hecho" name="hecho"${h ? "" : " required"} placeholder="Ej.: cambié la bomba 2 y probé la presión"></textarea></label>
   <label>Pendientes<textarea id="t-pend" name="pend" placeholder="Ej.: falta un repuesto, vuelvo el martes"></textarea></label>
-  ${antesDespues("t-antes", "t-foto")}
-  <button class="pk" style="width:100%">Enviar a la jefatura</button></form>`;
+  ${jor ? fotosRep("t-antes", "t-foto") : antesDespues("t-antes", "t-foto")}
+  <button class="pk" style="width:100%;margin-top:12px">Enviar ${jor ? "reporte final " : ""}a la jefatura</button></form>`;
 },
-hist() { const l = S.reports.filter((r) => r.userId === cur).sort((a, b) => b.ts - a.ts); return `<h2>Mis reportes enviados</h2>${l.map(repCard).join("") || '<p class="mut">Aún no ha enviado reportes.</p>'}`; },
+hist() {
+  const u = me(), o = (a, b) => b.ts - a.ts, l = S.reports.filter((r) => r.userId === cur).sort(o), eq = equipo(u).map((x) => x.id), q2 = S.reports.filter((r) => eq.includes(r.userId)).sort(o);
+  return `<h2>Mis reportes enviados</h2>${l.map(repCard).join("") || '<p class="mut">Aún no ha enviado reportes.</p>'}${eq.length ? `<h2>Reportes de mi equipo</h2>${q2.map((r) => repFila(r).replace(" · " + hm(r.ts), " · " + dt(r.ts))).join("") || '<p class="mut">Aún no hay reportes.</p>'}` : ""}`;
+},
 usr() {
-  const tabla = (l) => `<table class="stack users"><thead><tr><th>Nombre</th><th>Usuario</th><th>Cargo</th><th>Estado</th></tr></thead><tbody>${l.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.user)}</td><td>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}${u.empresa ? " · " + esc(u.empresa) : ""}${u.vence ? `<br><small>${u.vence < ymd(now()) ? "<b>Acceso vencido</b> el" : "Acceso hasta el"} ${fdate(u.vence)}</small>` : ""}</td><td>${u.id === cur ? "<small>Usted</small>" : `Con acceso <button type="button" class="ghost" data-a="uact" data-id="${u.id}" data-v="">Quitar acceso</button>`}
-  ${u.id === cur ? "" : `<details class="pwd"><summary>Cambiar cargo</summary><form class="rolf ret" data-id="${u.id}"><select name="role" id="ro-${u.id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === u.role ? " selected" : ""}>${v}</option>`).join("")}</select><span data-solo="personal"${u.role === "personal" ? "" : " hidden"}><select name="area" id="ra-${u.id}"${u.role === "personal" ? "" : " disabled"}><option value="">Área</option>${Object.keys(S.areas).map((a) => `<option${a === u.area ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></span><span data-solo="externo"${u.role === "externo" ? "" : " hidden"}><input name="empresa" id="re-${u.id}" placeholder="Empresa" value="${esc(u.empresa)}"${u.role === "externo" ? "" : " disabled"}><input type="date" name="vence" id="rv-${u.id}" aria-label="Acceso hasta" value="${esc(u.vence)}" required${u.role === "externo" ? "" : " disabled"}></span><button>Guardar</button></form></details>`}
+  const tabla = (l) => `<table class="stack users"><thead><tr><th>Nombre</th><th>Usuario</th><th>Cargo</th><th>Estado</th></tr></thead><tbody>${l.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.user)}</td><td>${ROLES[u.role]}${areaTxt(u)}${u.empresa ? " · " + esc(u.empresa) : ""}${u.vence ? `<br><small>${u.vence < ymd(now()) ? "<b>Acceso vencido</b> el" : "Acceso hasta el"} ${fdate(u.vence)}</small>` : ""}</td><td>${u.id === cur ? "<small>Usted</small>" : `Con acceso <button type="button" class="ghost" data-a="uact" data-id="${u.id}" data-v="">Quitar acceso</button>`}
+  ${u.id === cur ? "" : `<details class="pwd"><summary>Cambiar cargo</summary><form class="rolf ret" data-id="${u.id}"><select name="role" id="ro-${u.id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === u.role ? " selected" : ""}>${v}</option>`).join("")}</select><span data-solo="personal"${u.role === "personal" ? "" : " hidden"}><select name="area" id="ra-${u.id}"${u.role === "personal" ? "" : " disabled"}><option value="">Área</option>${Object.keys(S.areas).map((a) => `<option${a === u.area ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></span><span data-solo="externo"${u.role === "externo" ? "" : " hidden"}><input name="empresa" id="re-${u.id}" placeholder="Empresa" value="${esc(u.empresa)}"${u.role === "externo" ? "" : " disabled"}><input type="date" name="vence" id="rv-${u.id}" aria-label="Acceso hasta" value="${esc(u.vence)}" required${u.role === "externo" ? "" : " disabled"}></span>${S.conEnc ? `<label class="enc" data-solo="personal externo"${u.role === "personal" || u.role === "externo" ? "" : " hidden"}><input type="checkbox" name="enc" id="rc-${u.id}"${u.enc ? " checked" : ""}> A cargo del equipo de su área o empresa</label>` : ""}<button>Guardar</button></form></details>`}
   ${S.conIngreso ? `<details class="pwd"><summary>Fecha de ingreso${u.ingreso ? ": " + fdate(u.ingreso).replace(/^\S+ /, "") + " " + u.ingreso.slice(0, 4) : ""}</summary><form class="ingf ret" data-id="${u.id}"><input type="date" name="ingreso" id="in-${u.id}" aria-label="Fecha de ingreso" max="${ymd(now())}" value="${u.ingreso}"><button>Guardar</button></form></details>` : ""}
   <details class="pwd"><summary>Cambiar clave</summary><form class="pwdf ret" data-id="${u.id}"><input name="clave" id="pw-${u.id}" type="text" minlength="8" placeholder="Nueva clave (8 o más)" required autocomplete="off"><button>Guardar</button></form></details></td></tr>`).join("")}</tbody></table>`, si = S.users.filter((u) => u.activo), no = S.users.filter((u) => !u.activo);
   return `<h2>Usuarios (${si.length})</h2><p class="mut" style="margin-top:-4px">Solo el administrador ve esta pantalla.</p>${tabla(si)}
@@ -1050,7 +1139,11 @@ function infText(d) {
   if (activa("enc")) { L.push("", "ENCARGOS"); I.encs.forEach((x) => { if (ese(x.in)) L.push(`- ${hm(x.in)} recibido: ${encNom(x)}, ${x.loc}`); if (ese(x.out)) L.push(`- ${hm(x.out)} entregado: ${encNom(x)}`); }); }
   if (activa("llav")) { L.push("", "LLAVES"); I.lmov.forEach((m) => { if (ese(m.ts)) L.push(`- ${hm(m.ts)} ${m.ext ? "extravío" : "préstamo"}: ${llMovNom(m)}${m.dep ? ", " + llDep(m.dep) : ""}`); if (ese(m.end) && !m.perd) L.push(`- ${hm(m.end)} ${m.ext ? "encontrada o repuesta" : "devolución"}: ${llMovNom(m)}`); }); }
   if (I.revs.length) { L.push("", "REVISIONES DEL CAMBIO DE TURNO"); I.revs.forEach((x) => L.push(`- ${hm(x.ts)} ${revTxt(x)}`)); }
-  if (activa("per")) { L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(r.empresa || r.lugar ? `- ${r.name} (${r.empresa || "externo"}), trabajo externo${r.lugar ? " en " + r.lugar : ""}: ${r.extra}${r.obs ? ". Pendiente: " + r.obs : ""}${nFotos(r) ? ". Fotos: " + nFotos(r) : ""}` : `- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}${nFotos(r) ? ". Fotos: " + nFotos(r) : ""}`)); }
+  if (I.tar.length) { L.push("", "OTRAS TAREAS RESPONDIDAS"); I.tar.forEach((x) => L.push("- " + jobTxt({ ...x, est: x.estado, fin: x.byTs, por: x.byId }))); }
+  if (activa("per")) { L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => {
+    const ext = r.empresa || r.lugar, si = r.tasks.filter((t) => t[1]).map((t) => t[0]), no = r.tasks.filter((t) => !t[1] && t[2]).map((t) => `${t[0]} (${t[2].toLowerCase()})`), p = (x) => x.replace(/[.\s]+$/, "");
+    L.push(`- ${r.name} (${ext ? r.empresa || "externo" : r.area})${ext ? `, trabajo externo${r.lugar ? " en " + r.lugar : ""}` : ""}: ` + [[...si, ...(r.extra ? [p(r.extra)] : [])].join(", "), no.length ? "No realizado: " + no.join(", ") : "", r.jobs.length ? "Trabajos: " + r.jobs.map(jobTxt).join("; ") : "", r.obs ? (ext ? "Pendiente: " : "Obs.: ") + p(r.obs) : "", nFotos(r) ? "Fotos: " + nFotos(r) : ""].filter(Boolean).join(". "));
+  }); }
   if (activa("est")) { L.push("", "REGISTROS DE ESTACIONAMIENTOS DE VISITA"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${pl(r.found.length, "vehículo", "vehículos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`); }); }
   if (activa("perm")) { L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`)); }
   L.push("", "ALERTAS ACTIVAS"); alerts().forEach((a) => L.push(`- [${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`));
@@ -1064,8 +1157,8 @@ function chrome() {
   document.documentElement.toggleAttribute("data-big", big); $("#bigb").textContent = big ? "Letra normal" : "Letra grande";
   $("#who").innerHTML = `${ava(u.id)}<span>${esc(u.name)} · ${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}</span>`;
   const a = alerts(), r = a.filter((x) => x.lv === "r").length, un = unread(u).length, pp = isBoss(u) ? pendPerm().length : 0, st = $("#strip");
-  const cnt = { avisos: un, perm: pp, al: isCons(u) ? a.length : 0, tar: misTar(u).length };
-  const ba = BARRA[u.role]; cnt.inicio = Object.keys(cnt).reduce((n, k) => n + (ba.includes(k) ? 0 : cnt[k]), 0);
+  const cnt = { avisos: un, perm: pp, al: isCons(u) ? a.length : 0, tar: misTar(u).length, per: repNuevos(u) };
+  const ba = BARRA[u.role]; cnt.inicio = Object.keys(cnt).filter((k) => k !== "per").reduce((n, k) => n + (ba.includes(k) ? 0 : cnt[k]), 0);
   $("#tabs").innerHTML = tb.map(([k, l]) => `<button type="button" class="${ba.includes(k) ? "bar" : ""}" data-a="tab" data-t="${k}" aria-current="${k === tab}">${ico(k)}<span class="lg">${l}</span><span class="co">${CORTO[k] || l}</span>${cnt[k] ? `<span class="cnt${k === "inicio" ? " solo" : ""}">${cnt[k]}</span>` : ""}</button>`).join("");
   const parts = [], go = [];
   if (un) { parts.push(`${un} ${un > 1 ? "mensajes sin leer" : "mensaje sin leer"}`); go.push("avisos"); }
@@ -1076,7 +1169,7 @@ function chrome() {
 }
 // Lo que alguien escribió y aún no envía se conserva al cambiar de pantalla, al actualizar o si falla el guardado.
 // Vive solo en la memoria: se borra al enviar, al salir o al cerrar la app.
-const BORR = ["f-turno", "f-est", "f-vis", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm", "f-tar", "f-enc", "f-llmov", "f-llinv", "f-rev"];
+const BORR = ["f-turno", "f-est", "f-vis", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm", "f-tar", "f-job", "f-enc", "f-llmov", "f-llinv", "f-rev"];
 const campos = () => BORR.flatMap((id) => { const f = $("#main #" + id); return f ? [...f.elements].filter((e) => e.id && e.type !== "file" && e.type !== "submit") : []; });
 const marca = (e) => e.type === "checkbox" || e.type === "radio";
 function guardaBorr() {
@@ -1089,7 +1182,7 @@ function poneBorr() {
   campos().forEach((e) => { if (e.id in borr) { if (marca(e)) e.checked = borr[e.id]; else e.value = borr[e.id]; if (e.id === "e-hora" || e.id === "v-hora") e.dataset.t = "1"; } });
   if ($("#e-pat")) { $("#e-warn").innerHTML = plateCheck($("#e-pat").value); spotMsg(); }
   document.querySelectorAll("#main [data-ph]").forEach((i) => verPend(i.dataset.ph));
-  llSync(); document.querySelectorAll("#main [data-rt]").forEach(revTotal);
+  motivos(); llSync(); document.querySelectorAll("#main [data-rt]").forEach(revTotal);
 }
 function limpia(f) { f.reset(); f.querySelectorAll("[data-ph]").forEach((i) => { pend[i.dataset.ph] = []; }); guardaAntes(); }
 function render() {
@@ -1097,6 +1190,7 @@ function render() {
   if (!u) { $("#login").style.display = ""; $("#app").style.display = "none"; $("#inst-login").innerHTML = instHTML(); return; }
   $("#login").style.display = "none"; $("#app").style.display = "block";
   if (!tabsDe(u).some((t) => t[0] === tab)) tab = "inicio";
+  if (tab === "per" && S.reports.length) { try { localStorage.setItem(VK(), Math.max(...S.reports.map((r) => r.ts))); } catch (e) {} }
   chrome();
   guardaBorr();
   $("#main").innerHTML = V[tab]();
@@ -1116,7 +1210,7 @@ async function act(fn, msg) {
     if (hecho) toast("Se guardó, pero no se pudo actualizar la pantalla. " + (sinRed(e) || lenta(e) ? "Revise su conexión a internet." : e.message || e), 6);
     else if (lenta(e)) toast(fn ? `La conexión está muy lenta y no fue posible confirmar el guardado.${aqui} Intente de nuevo: el registro no se duplicará.` : "La conexión está muy lenta. Intente de nuevo.", 8);
     else if (sinRed(e)) toast(fn ? "Sin conexión a internet: no se guardó." + (aqui || " Intente de nuevo.") : "Sin conexión a internet. Intente de nuevo.", 6);
-    else if (e.code === "PGRST204") toast("Para usar esta función, ejecute la actualización 10 en Supabase.", 6);
+    else if (e.code === "PGRST204") toast("Para usar esta función, ejecute la actualización 11 en Supabase.", 6);
     else toast((fn ? "No se pudo guardar: " : "No se pudo actualizar: ") + (e.message || e), 6);
   }
   finally { busy = false; document.body.classList.remove("busy"); if (hecho || !fn) render(); }
@@ -1139,6 +1233,19 @@ const conFotos = (fotos, antes) => ({ ...(fotos.length ? { fotos } : {}), ...(an
 async function respFotos(id, estado, nota) {
   const a = "ka-" + id, d = "kd-" + id; await respTarea(id, estado, nota, conFotos(await upload(d), await upload(a)));
   delete pend[a]; delete pend[d]; guardaAntes();
+}
+const sinTerminar = (n) => !n || confirm(`${n > 1 ? `Hay ${n} trabajos sin terminar. Se informarán` : "Hay un trabajo sin terminar. Se informará"} como ${n > 1 ? "pendientes" : "pendiente"}. ¿Enviar el reporte?`);
+// La foto de antes de una tarea se guarda al elegirla y deja el trabajo iniciado: la ven también la jefatura y otro celular de la misma persona.
+async function guardaInicio(k) {
+  const x = (S.tareas || []).find((t) => t.id === k.slice(3));
+  try {
+    const l = await upload(k); guardaAntes(); if (!x || !l.length) return;
+    await q(sb.from("tareas").update({ fotos_antes: [...x.antes, ...l], ...(x.ini ? {} : { inicio: iso(now()), inicio_por: cur }) }).eq("id", x.id));
+    x.antes = [...x.antes, ...l]; if (!x.ini) { x.ini = now(); x.iniBy = cur; } pend[k] = []; guardaAntes(); render(); toast("Foto de antes guardada. El trabajo quedó iniciado.");
+  } catch (e) {
+    if (e.code === "PGRST204") toast("Foto de antes guardada"); // sin la actualización 11, la foto se envía al responder
+    else toast("Sin conexión: la foto de antes se subirá al enviar. No cierre la aplicación.", 6);
+  }
 }
 const guardaFicha = (id, c) => q(sb.from("fichas").upsert({ usuario: id, ...c }));
 // La foto se borra de verdad, no solo de la pantalla.
@@ -1188,7 +1295,7 @@ async function onSubmit(e) {
   }
   const u = me(); if (!u) return;
   const x = fd(f);
-  if (f.classList.contains("rolf")) return act(() => q(sb.from("perfiles").update({ rol: x.role, area: x.role === "personal" ? (x.area || Object.keys(S.areas)[0] || null) : null, empresa: x.role === "externo" ? (x.empresa || "").trim() || null : null, vence: x.role === "externo" ? x.vence || null : null }).eq("id", f.dataset.id)), "Cargo actualizado");
+  if (f.classList.contains("rolf")) return act(() => q(sb.from("perfiles").update({ rol: x.role, area: x.role === "personal" ? (x.area || Object.keys(S.areas)[0] || null) : null, empresa: x.role === "externo" ? (x.empresa || "").trim() || null : null, vence: x.role === "externo" ? x.vence || null : null, ...(S.conEnc ? { encargado: !!x.enc && (x.role === "personal" || x.role === "externo") } : {}) }).eq("id", f.dataset.id)), "Cargo actualizado");
   if (f.classList.contains("ingf")) return act(() => q(sb.from("perfiles").update({ ingreso: x.ingreso || null }).eq("id", f.dataset.id)), "Fecha de ingreso guardada");
   if (f.classList.contains("tnof")) return act(() => respFotos(f.dataset.id, "no", x.nota.trim()), "Respuesta enviada a la jefatura");
   if (f.classList.contains("cumf")) {
@@ -1255,11 +1362,28 @@ async function onSubmit(e) {
     case "f-paq": return act(() => nuevo("encomiendas", { depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs }), "Encomienda registrada");
     case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await nuevo("novedades", { tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos }); }, "Novedad guardada");
     case "f-rec": return act(() => nuevo("recados", { para: x.para, descripcion: x.desc }), "Recado guardado");
-    case "f-rep": { const t = S.areas[u.area] || []; return act(async () => { const fotos = await upload("r-foto"), antes = await upload("r-antes"); await nuevo("reportes", { area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, ...conFotos(fotos, antes) }); tab = "hist"; }, "Reporte enviado a la jefatura"); }
+    case "f-rep": {
+      const t = S.areas[u.area] || [], l = delReporte(u), falta = motivos(true), curso = l.filter((y) => y.estado === "pendiente").length;
+      if (falta) { toast("Indique por qué no se realizó lo que quedó sin marcar.", 5); falta.scrollIntoView({ block: "center" }); return; }
+      if (t.some((s, i) => !x["t" + i] && x["m" + i] === MOTIVOS[4]) && !x.obs.trim()) { toast("Indique el motivo en Observaciones."); $("#r-obs").focus(); return; }
+      if (!sinTerminar(curso)) return;
+      return act(async () => { const fotos = await upload("r-foto"), antes = await upload("r-antes"); await nuevo("reportes", { area: u.area, tareas: t.map((s, i) => (x["t" + i] ? [s, 1] : [s, 0, x["m" + i]])), extra: x.extra, obs: x.obs, ...(l.length ? { trabajos: l.map(deTarea) } : {}), ...conFotos(fotos, antes) }); tab = "hist"; }, "Reporte final enviado a la jefatura");
+    }
+    case "f-job": {
+      const que = x.que.trim(); if (!que) { toast("Describa el trabajo"); return; }
+      return act(async () => { const antes = await upload("j-antes"); await nuevo("tareas", { para: cur, que, inicio: iso(now()), inicio_por: cur, ...conFotos([], antes) }, que + antes.join()); }, "Trabajo iniciado");
+    }
     case "f-av": { const boss = isBoss(u); return act(() => nuevo("avisos", { para: boss ? x.to : "jefatura", titulo: boss ? x.title : "Mensaje de " + u.name, cuerpo: x.body, importante: !!x.important }), "Mensaje enviado"); }
-    case "f-tar": { const que = x.que.trim(); if (!que) { toast("Describa la tarea"); return; } return act(() => nuevo("tareas", { para: isBoss(u) ? x.para : cur, que, vence: x.vence || null, ...(x.foto ? { pide_foto: true } : {}) }), isBoss(u) && x.para !== cur ? "Tarea asignada" : "Tarea guardada"); }
+    case "f-tar": { const que = x.que.trim(); if (!que) { toast("Describa la tarea"); return; } return act(() => nuevo("tareas", { para: x.para || cur, que, vence: x.vence || null, ...(x.foto ? { pide_foto: true } : {}) }), x.para && x.para !== cur ? "Tarea asignada" : "Tarea guardada"); }
     case "f-perm": return act(() => nuevo("permisos", { tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo }), "Solicitud enviada. Recibirá un aviso con la respuesta de la jefatura.");
-    case "f-trab": { return act(async () => { const fotos = await upload("t-foto"), antes = await upload("t-antes"), n = fotos.length + antes.length; await nuevo("reportes", { area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, ...conFotos(fotos, antes) }); await nuevo("avisos", { para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nPendiente: " + x.pend : ""}${n ? `\nAdjuntó ${pl(n, "foto", "fotos")}; están en Reportes del personal.` : ""}` }); tab = "hist"; }, "Trabajo enviado a la jefatura"); }
+    case "f-trab": {
+      const l = delReporte(u); if (!sinTerminar(l.filter((y) => y.estado === "pendiente").length)) return;
+      return act(async () => {
+        const fotos = await upload("t-foto"), antes = await upload("t-antes"), n = fotos.length + antes.length + l.reduce((k, y) => k + nFotos(y), 0), hizo = [...l.map((y) => jobTxt(mJob(deTarea(y)))), ...(x.hecho.trim() ? [x.hecho.trim()] : [])].join("\n");
+        await nuevo("reportes", { area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, ...(l.length ? { trabajos: l.map(deTarea) } : {}), ...conFotos(fotos, antes) });
+        await nuevo("avisos", { para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${hizo}${x.pend ? "\nPendiente: " + x.pend : ""}${n ? `\nAdjuntó ${pl(n, "foto", "fotos")}; están en Reportes del personal.` : ""}` }); tab = "hist";
+      }, "Trabajo enviado a la jefatura");
+    }
     case "f-usr": return act(() => fn({ accion: "crear", nombre: x.name, usuario: x.user, clave: x.pass, rol: x.role, area: x.area, empresa: x.empresa, vence: x.vence }), "Usuario creado");
     case "f-reg": {
       const num = (k) => Math.max(1, parseInt(x[k]) || 1), areas = {};
@@ -1345,10 +1469,13 @@ async function onClick(e) {
       if (x && x.pide && !(pend["kd-" + id] || []).length) { toast("Esta tarea requiere una foto. Agréguela en Después.", 6); const c = $("#kd-" + id); c.closest("details").open = true; c.closest(".phf").scrollIntoView({ block: "center" }); return; }
       return act(() => respFotos(id, "hecha"), "Tarea marcada como realizada");
     }
-    case "tre": { const x = S.tareas.find((t) => t.id === id); return act(() => respTarea(id, "pendiente", null, { ...(x && x.photos.length ? { fotos: [] } : {}), ...(x && x.antes.length ? { fotos_antes: [] } : {}) }), "La tarea volvió a pendiente"); }
+    // Quien deshace su respuesta conserva el inicio y la foto de antes. Si la jefatura reasigna, la tarea parte de cero. El historial guarda lo anterior.
+    case "tre": { const x = S.tareas.find((t) => t.id === id), de0 = x && x.byId !== cur; return act(() => respTarea(id, "pendiente", null, { ...(x && x.photos.length ? { fotos: [] } : {}), ...(de0 && x.antes.length ? { fotos_antes: [] } : {}), ...(de0 && x.ini ? { inicio: null, inicio_por: null } : {}) }), "La tarea volvió a pendiente"); }
+    case "antq": if (!confirm("¿Quitar la foto de antes?")) return; return act(() => q(sb.from("tareas").update({ fotos_antes: [] }).eq("id", id)), "Foto quitada");
+    case "this": return verHist(id).catch((e) => toast(e.code === "PGRST205" || e.code === "42P01" ? "Para ver el historial, ejecute la actualización 11 en Supabase." : "No se pudo cargar el historial. Revise su conexión a internet.", 6));
     case "ver": verFoto(b.querySelector("img")); return;
     case "phq": { const k = b.dataset.k; pend[k] = []; if (esAntes(k)) guardaAntes(); verPend(k); return; }
-    case "tdel": if (!confirm("¿Borrar esta tarea? Dejará de mostrarse a la persona responsable.")) return; return act(() => q(sb.from("tareas").delete().eq("id", id)), "Tarea borrada");
+    case "tdel": if (!confirm("¿Borrar esta tarea? Dejará de mostrarse. El historial conserva el registro.")) return; return act(() => q(sb.from("tareas").delete().eq("id", id)), "Tarea borrada");
     case "rvtodo": b.closest("form").querySelectorAll(".rev input").forEach((i) => { if (i.type === "checkbox") i.checked = true; else { i.value = llHay(llav(i.dataset.rt)); revTotal(i); } }); return;
     case "rvall": { const g = b.closest(".rev"), c = [...g.querySelectorAll("input[type=checkbox]")], on = !c.every((i) => i.checked); c.forEach((i) => { i.checked = on; }); return; }
     case "lltipo": llExt = !!b.dataset.v; render(); return;
@@ -1420,7 +1547,9 @@ async function onChange(e) {
   const t = e.target;
   if (t.id === "l-ver") { $("#l-pass").type = t.checked ? "text" : "password"; return; }
   if (t.id === "lm-key" || t.name === "modo") { llSync(); return; }
-  if (t.name === "role" && t.form) { t.form.querySelectorAll("[data-solo]").forEach((el) => { const off = el.dataset.solo !== t.value; el.hidden = off; el.querySelectorAll("input, select").forEach((c) => { c.disabled = off; }); if (el.matches("input, select")) el.disabled = off; }); return; }
+  if (t.dataset.frec) { usaFrec(t); return; }
+  if (t.id.startsWith("rt-")) { const m = $("#rm-" + t.id.slice(3)); if (m && (t.checked || !m.hidden)) m.hidden = t.checked; if (m) m.disabled = t.checked; return; }
+  if (t.name === "role" && t.form) { t.form.querySelectorAll("[data-solo]").forEach((el) => { const off = !el.dataset.solo.split(" ").includes(t.value); el.hidden = off; el.querySelectorAll("input, select").forEach((c) => { c.disabled = off; }); if (el.matches("input, select")) el.disabled = off; }); return; }
   if (t.dataset.fo) {
     const id = t.dataset.fo, f = t.files && t.files[0]; if (!f) return;
     const im = await cuadra(f); t.value = "";
@@ -1436,6 +1565,7 @@ async function onChange(e) {
   for (const f of t.files) { const s = await compress(f); if (s) pend[k].push({ ...s, ts: now() }); else mala = true; }
   t.value = ""; verPend(k); fillPhotos();
   if (mala) { toast("No fue posible abrir la foto. Intente con otra."); return; }
+  if (k.startsWith("ka-")) return guardaInicio(k);
   if (esAntes(k)) {
     try { await upload(k); guardaAntes(); toast("Foto de antes guardada"); }
     catch (e) { toast("Sin conexión: la foto de antes se subirá al enviar. No cierre la aplicación.", 6); }
