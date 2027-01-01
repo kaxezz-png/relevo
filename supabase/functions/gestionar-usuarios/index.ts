@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     // ¿Quién está llamando? Debe ser un administrador activo.
     const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const { data: quien, error: e1 } = await admin.auth.getUser(token);
-    if (e1 || !quien?.user) return responder({ error: "Sesión no válida. Vuelve a entrar a la app." }, 401);
+    if (e1 || !quien?.user) return responder({ error: "Sesión no válida. Vuelva a entrar a la app." }, 401);
     const { data: perfil } = await admin.from("perfiles").select("rol, activo").eq("id", quien.user.id).single();
     if (!perfil || perfil.rol !== "admin" || !perfil.activo) return responder({ error: "Solo el administrador puede hacer esto" }, 403);
 
@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
     }
 
     if (b.accion === "activar") {
-      if (b.id === quien.user.id) return responder({ error: "No puedes desactivarte a ti mismo" }, 400);
+      if (b.id === quien.user.id) return responder({ error: "No puede desactivar su propio usuario" }, 400);
       const { error } = await admin.from("perfiles").update({ activo: !!b.activo }).eq("id", b.id);
       return error ? responder({ error: error.message }, 400) : responder({ ok: true });
     }

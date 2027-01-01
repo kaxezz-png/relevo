@@ -175,7 +175,7 @@ begin
 
   -- Permisos: uno aprobado, uno rechazado y dos pendientes
   insert into public.permisos (ts, por, tipo, desde, hasta, hora, motivo, estado, respuesta, resp_por, resp_ts) values
-    ((hoy - 3 + time '12:00') at time zone tz, a[1], 'Hora médica', hoy + 2, null, '10:30', 'Control médico anual.', 'aprobado', 'Aprobado. Coordina con Gladys.', may, (hoy - 2 + time '09:00') at time zone tz),
+    ((hoy - 3 + time '12:00') at time zone tz, a[1], 'Hora médica', hoy + 2, null, '10:30', 'Control médico anual.', 'aprobado', 'Aprobado. Coordine con Gladys.', may, (hoy - 2 + time '09:00') at time zone tz),
     ((hoy - 2 + time '13:00') at time zone tz, g[6], 'Cambio de turno', hoy, null, null, 'Cambio con un compañero.', 'rechazado', 'Ese día falta gente en la noche.', may, (hoy - 1 + time '09:00') at time zone tz),
     ((hoy - 1 + time '17:00') at time zone tz, j[2], 'Día libre', hoy + 7, hoy + 8, null, 'Trámite familiar.', 'pendiente', null, null, null),
     (now() - interval '4 hours', g[2], 'Salir antes del turno', hoy + 3, null, '20:00', 'Reunión de apoderados.', 'pendiente', null, null, null);
