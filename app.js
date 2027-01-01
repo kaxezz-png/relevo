@@ -651,7 +651,7 @@ est() {
   return segEst() + `<h2>Estacionamientos de visita</h2>
   <div class="big" style="margin-bottom:12px"><div><b>${ocup.length}</b>Ocupados</div><div><b style="color:var(--gr)">${libres}</b>Libres de ${S.spots.length}</div></div>
   <div class="mapa">${S.spots.map((sp) => { const v = enSpot(sp); return v ? `<button type="button" class="cel ${malo(v) ? "mal" : "oc"}" data-a="verspot" data-id="${v.id}" aria-label="${esc(sp)} ocupado por ${esc(v.plate)}">${spotNum(sp)}</button>` : `<button type="button" class="cel" data-a="spot" data-s="${esc(sp)}" aria-label="${esc(sp)} libre">${spotNum(sp)}</button>`; }).join("")}</div>
-  <p class="mut" style="margin:8px 0 0">Blanco: libre (toque para registrar un vehículo) · Oscuro: ocupado · Rosado: pasado de tiempo o residente.</p>
+  <p class="mut" style="margin:8px 0 0">Blanco: libre (toque para registrar un vehículo) · Oscuro: ocupado · Rosado: tiempo excedido o patente de residente.</p>
   <h2 id="e-form-t">Registrar llegada de visita</h2>
   <form id="f-est" class="card">
   <div class="row"><label>Patente<input id="e-pat" name="plate" required autocapitalize="characters" placeholder="ABCD12" maxlength="8"></label>
