@@ -22,18 +22,18 @@ const fdate = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { weekday: 
 
 const ROLES = { admin: "Administrador", jefatura: "Jefatura", conserje: "Conserje", guardia: "Guardia", personal: "Personal de áreas", externo: "Personal externo" };
 const TABS = {
-  guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["vis", "Visitas a pie"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
+  guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
   personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
   externo: [["inicio", "Inicio"], ["trab", "Reportar trabajo"], ["hist", "Mis envíos"], ["ayuda", "Ayuda"]],
   jefatura: [["inicio", "Inicio"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
-  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["fun", "Funciones"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["vis", "Visitas a pie"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["eq", "Equipo"], ["ayuda", "Ayuda"]]
+  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["fun", "Funciones"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["eq", "Equipo"], ["ayuda", "Ayuda"]]
 };
 TABS.conserje = TABS.guardia;
 // Funciones que el administrador agrega o quita en cada condominio: [clave, nombre, para qué sirve, pantallas].
 // Turno, novedades, alertas, avisos e informe diario están siempre.
 const MODS = [
   ["est", "Autos de visita", "Patentes, estacionamientos, registros y gráfico de autos.", ["est", "rondas"]],
-  ["vis", "Visitas a pie", "Nombre, depto y hora de quien llega caminando.", ["vis"]],
+  ["vis", "Visitas y externos", "Quién entra, a qué hora y a qué viene: visitas, pintor, piscina.", ["vis"]],
   ["paq", "Encomiendas", "Paquetes que se guardan en conserjería o bodega.", ["paq"]],
   ["rec", "Recados", "Mensajes para residentes o proveedores.", ["rec"]],
   ["perm", "Permisos", "El equipo pide días libres y la jefatura responde.", ["perm"]],
@@ -58,7 +58,7 @@ const ICO = { inicio: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", turno: "M12 3a9 9 0 1 0 0
 ICO.vis = "M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 8v7M7.5 12.5l4.5-2.5 4.5 2.5M9 21l3-6 3 6"; ICO.fun = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7";
 ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.eq = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
-const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Anotar quién llega y a qué depto", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste", eq: "Quién es quién y tu ficha", ayuda: "Cómo se usa y qué hacer si falla" };
+const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Anotar visitas o gente que viene a trabajar", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste", eq: "Quién es quién y tu ficha", ayuda: "Cómo se usa y qué hacer si falla" };
 const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Lo que sigue pendiente", inf: "Resumen del día, listo para copiar", per: "Lo que hizo cada persona", avisos: "Enviar y leer mensajes", rondas: "Qué días y a qué hora llegan", usr: "Agregar o quitar personas", reg: "Plazos, tareas y estacionamientos", fun: "Agregar o quitar partes de la app" };
 const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
 const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
@@ -77,7 +77,7 @@ const sb = listo ? window.supabase.createClient(CFG.url, CFG.key, { global: { fe
 const lenta = (e) => /abort/i.test(e.message || e), sinRed = (e) => !navigator.onLine || /fetch|network|load failed|edge function/i.test(e.message || e);
 
 let S = null, gente = [], cur = null, tab = null, idate = null, DAY = null, big = false, busy = false;
-let estVista = "llegadas", rondaVer = null, ronda = null, flDias = 7, ayDe = "";
+let visTrab = false, estVista = "llegadas", rondaVer = null, ronda = null, flDias = 7, ayDe = "";
 const RK = () => "relevo-ronda-" + cur;
 const guardaRonda = () => { try { ronda ? localStorage.setItem(RK(), JSON.stringify(ronda)) : localStorage.removeItem(RK()); } catch (e) {} };
 const cargaRonda = () => { try { ronda = JSON.parse(localStorage.getItem(RK()) || "null"); } catch (e) { ronda = null; } };
@@ -118,7 +118,7 @@ const mNews = (r) => ({ id: r.id, userId: r.por, ts: ms(r.ts), type: r.tipo, dep
 const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
 const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], empresa: r.empresa || "", lugar: r.lugar || "" });
 const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
-const mVis = (r) => ({ id: r.id, in: ms(r.entrada), name: r.nombre, rut: r.rut || "", depto: r.depto, by: nm(r.por) });
+const mVis = (r) => ({ id: r.id, in: ms(r.entrada), name: r.nombre, rut: r.rut || "", depto: r.depto, trab: r.motivo || "", out: ms(r.salida), by: nm(r.por) });
 const mPerm = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), tipo: r.tipo, desde: r.desde, hasta: r.hasta || "", hora: r.hora || "", motivo: r.motivo, estado: r.estado, resp: r.respuesta || "", respBy: r.resp_por ? nm(r.resp_por) : "", respTs: ms(r.resp_ts) });
 
 // Supabase entrega hasta 1000 filas por consulta: se piden por partes hasta tenerlas todas.
@@ -221,10 +221,10 @@ function sugList(id) {
     return Object.entries(m).map(([v, o]) => ({ v, n: o.n, info: "depto " + o.depto, fill: id === "e-pat" ? { "e-dep": o.depto } : {} }));
   }
   if (id === "v-nom") {
-    const m = {}; (S.visits || []).forEach((v) => { const o = (m[v.name] = m[v.name] || { n: 0 }); o.n++; o.depto = v.depto; });
-    return Object.entries(m).map(([v, o]) => ({ v, n: o.n, info: "depto " + o.depto, fill: { "v-dep": o.depto } }));
+    const m = {}; (S.visits || []).forEach((v) => { const o = (m[v.name] = m[v.name] || { n: 0 }); if (!!v.trab === visTrab) { o.n++; o.v = v; } });
+    return Object.entries(m).filter(([, o]) => o.v).map(([v, o]) => ({ v, n: o.n, info: visTrab ? o.v.trab : "depto " + o.v.depto, fill: visTrab ? { "v-mot": o.v.trab, "v-lug": o.v.depto } : { "v-dep": o.v.depto } }));
   }
-  if (id === "e-dep" || id === "p-dep" || id === "n-dep" || id === "v-dep") return cnt([...S.parking.map((v) => v.depto), ...(S.visits || []).map((v) => v.depto), ...S.packages.map((p) => p.depto), ...S.news.map((x) => x.depto)].map(up));
+  if (id === "e-dep" || id === "p-dep" || id === "n-dep" || id === "v-dep") return cnt([...S.parking.map((v) => v.depto), ...(S.visits || []).filter((v) => !v.trab).map((v) => v.depto), ...S.packages.map((p) => p.depto), ...S.news.map((x) => x.depto)].map(up));
   if (id === "r-para") return cnt(S.recados.map((x) => String(x.para || "").trim()));
   if (id.startsWith("w-")) { const p = S.packages.find((p) => "w-" + p.id === id); return p ? cnt(S.packages.filter((q) => up(q.depto) === up(p.depto)).map((q) => String(q.who || "").trim())) : []; }
   return null;
@@ -475,6 +475,7 @@ const AYUDA = [
   ["est", "Llega una visita en auto, ¿qué hago?", ["Escribe la patente. Si sale un aviso de color, léelo antes de seguir.", "Escribe el número de estacionamiento y el depto.", "Marca si entró con QR o sin QR.", "Toca Registrar llegada."]],
   ["est", "¿Cómo marco que un auto se fue?", ["Busca la patente en Autos estacionados ahora.", "Toca Marcar salida."]],
   ["est", "¿Cómo hago el recorrido de patentes?", ["Toca Registro de estacionamiento y luego Empezar registro.", "Anota el número del lugar y la patente de cada auto.", "Al final toca Terminar y enviar reporte a la jefatura."]],
+  ["vis", "¿Cómo anoto a alguien que viene a trabajar?", ["Toca Viene a trabajar. Sirve para el pintor, la piscina o cualquier persona externa.", "Escribe su nombre, su empresa u oficio y dónde trabajará.", "Cuando se vaya, búscalo en la lista y toca Marcar salida."]],
   ["vis", "¿Cómo anoto una visita que llega a pie?", ["Escribe su nombre y a qué depto va. La hora se pone sola.", "Si aparece el campo RUT o pasaporte, pídeselo. Si dice opcional, puedes dejarlo vacío.", "Toca Registrar visita."]],
   ["paq", "¿Cómo registro una encomienda?", ["Escribe el depto y elige la empresa y el lugar donde queda guardada.", "Si son varias cajas, anótalo en Observación.", "Toca Registrar encomienda."]],
   ["paq", "Vienen a retirar una encomienda, ¿qué hago?", ["Búscala en Pendientes de retiro.", "Escribe quién la retira y toca Entregado."]],
@@ -494,6 +495,7 @@ const AYUDA = [
   ["rondas", "¿Cómo leo el gráfico de autos?", ["Cada barra es un día o un horario.", "Toca una barra para ver el número exacto."]],
   ["usr", "Alguien olvidó su clave, ¿qué hago?", ["Busca a la persona y abre Cambiar clave.", "Escribe una nueva, de 8 caracteres o más, y toca Guardar.", "Entrégale la clave en persona."]],
   ["usr", "Alguien dejó de trabajar, ¿qué hago?", ["Busca a la persona y toca Quitar acceso el mismo día.", "Ya no podrá entrar, pero lo que anotó se mantiene con su nombre y sirve de respaldo.", "Si vuelve, búscala en Ya no trabajan aquí y toca Devolver acceso."]],
+  ["usr", "¿Cómo agrego a alguien externo, como el de la piscina?", ["Si viene seguido, baja hasta Agregar usuario y elige el cargo Personal externo.", "Pon su empresa y hasta qué día tendrá acceso. Después de esa fecha ya no puede entrar.", "Solo podrá reportar su trabajo. Si viene una sola vez, no necesita usuario: portería anota su entrada."]],
   ["usr", "¿Cómo agrego a alguien nuevo?", ["Baja hasta Agregar usuario y completa los datos.", "Elige bien el cargo: de eso depende lo que podrá ver.", "Toca Crear usuario."]],
   ["eq", "¿Cómo pongo mi foto o mi cumpleaños?", ["En Mi ficha, elige una foto o tómate una selfie.", "Elige el día y el mes, y toca Guardar cumpleaños.", "Es voluntario y lo puedes quitar cuando quieras."]],
   ["fun", "¿Cómo agrego o quito una función?", ["Busca la función en la lista.", "Toca Agregar o Quitar. El cambio vale para todos en el condominio.", "Lo anotado no se borra al quitarla: vuelve a aparecer si la agregas de nuevo."]],
@@ -513,6 +515,7 @@ function vAyuda() {
 }
 
 // ---------- Reporte de fin de turno ----------
+const trabTxt = (v) => `${hm(v.in)} ${v.trab} en ${v.depto}, ${v.out ? "salió " + hm(v.out) : "sin salida marcada"}`;
 function turnoDatos() {
   const n = now(), last = S.shifts[S.shifts.length - 1];
   const start = last && n - last.start < 16 * H ? last.start : n - 12 * H;
@@ -522,7 +525,7 @@ function turnoDatos() {
     pin: S.packages.filter((p) => en(p.in)), pout: S.packages.filter((p) => en(p.out)),
     news: S.news.filter((x) => en(x.ts)).sort((a, b) => a.ts - b.ts), rec: S.recados.filter((x) => en(x.ts)),
     regs: (S.rondas || []).filter((r) => en(r.ts)), vis: (S.visits || []).filter((v) => en(v.in)),
-    dentro: S.parking.filter((v) => !v.out), bodega: S.packages.filter((p) => !p.out), abiertas: S.news.filter((x) => x.open), sinEntregar: S.recados.filter((x) => !x.done),
+    dentro: S.parking.filter((v) => !v.out), bodega: S.packages.filter((p) => !p.out), abiertas: S.news.filter((x) => x.open), sinEntregar: S.recados.filter((x) => !x.done), adentro: (S.visits || []).filter((v) => v.trab && !v.out),
     al: alerts() };
 }
 function turnoTexto(R, u) {
@@ -534,7 +537,8 @@ function turnoTexto(R, u) {
   sec("LLEGADAS DE VISITAS", R.lleg, (v) => `${hm(v.in)} ${v.plate} en ${v.spot}, depto ${v.depto}${v.metodo ? " (" + v.metodo + ")" : ""}`);
   sec("SALIDAS MARCADAS", R.sal, (v) => `${hm(v.out)} ${v.plate} (${v.spot})`);
   // Los nombres de las visitas no van en el texto, porque se copia y se reenvía por WhatsApp o correo.
-  if (R.vis.length) L.push("", `VISITAS A PIE: ${R.vis.length} (el detalle queda en la app)`);
+  const vp = R.vis.filter((v) => !v.trab).length; if (vp) L.push("", `VISITAS A PIE: ${vp} (el detalle queda en la app)`);
+  sec("TRABAJOS EXTERNOS", R.vis.filter((v) => v.trab), trabTxt);
   sec("REGISTROS DE ESTACIONAMIENTOS DE VISITA", R.regs, (r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; return `${hm(r.ts)}: ${pl(r.found.length, "auto", "autos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`; });
   sec("ENCOMIENDAS RECIBIDAS", R.pin, (p) => `${hm(p.in)} depto ${p.depto}, ${p.empresa}, ${p.loc}`);
   sec("ENCOMIENDAS ENTREGADAS", R.pout, (p) => `${hm(p.out)} depto ${p.depto}, retiró ${p.who}`);
@@ -542,7 +546,7 @@ function turnoTexto(R, u) {
   sec("RECADOS", R.rec, (x) => `${x.para}: ${x.desc}${x.done ? " (entregado)" : ""}`);
   L.push("", "QUEDA PARA EL SIGUIENTE TURNO", ...[
     ["est", `- Autos de visita estacionados: ${R.dentro.length}${R.dentro.length ? " (" + R.dentro.map((v) => v.spot + " " + v.plate).join(", ") + ")" : ""}`],
-    ["paq", `- Paquetes en bodega: ${R.bodega.length}`], ["", `- Novedades abiertas: ${R.abiertas.length}`], ["rec", `- Recados sin entregar: ${R.sinEntregar.length}`]
+    ["vis", `- Personas externas adentro: ${R.adentro.length}${R.adentro.length ? " (" + R.adentro.map((v) => v.trab + " en " + v.depto).join(", ") + ")" : ""}`], ["paq", `- Paquetes en bodega: ${R.bodega.length}`], ["", `- Novedades abiertas: ${R.abiertas.length}`], ["rec", `- Recados sin entregar: ${R.sinEntregar.length}`]
   ].filter(([k]) => !k || activa(k)).map((x) => x[1]));
   sec("ALERTAS ACTIVAS", R.al, (a) => `[${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`);
   return L.join("\n");
@@ -553,8 +557,8 @@ inicio() {
   const pp = boss ? pendPerm().length : S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
   const cnt = { avisos: un.length, al, perm: pp }, hola = `<h2>Hola, ${esc(u.name.split(" ")[0])}</h2>`;
   if (boss) {
-    const d = now() - D, s = S.shifts[S.shifts.length - 1], nn = S.news.filter((x) => x.ts >= d).length, nr = S.reports.filter((r) => r.ts >= d).length, na = S.parking.filter((v) => v.in >= d).length, nv = (S.visits || []).filter((v) => v.in >= d).length;
-    return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad anotada", "novedades anotadas")}${activa("per") ? " · " + pl(nr, "reporte del personal", "reportes del personal") : ""}${na ? " · " + pl(na, "auto de visita", "autos de visita") : ""}${nv ? " · " + pl(nv, "visita a pie", "visitas a pie") : ""}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>${cumHTML()}
+    const d = now() - D, s = S.shifts[S.shifts.length - 1], nn = S.news.filter((x) => x.ts >= d).length, nr = S.reports.filter((r) => r.ts >= d).length, na = S.parking.filter((v) => v.in >= d).length, nv = (S.visits || []).filter((v) => v.in >= d && !v.trab).length, nx = (S.visits || []).filter((v) => v.in >= d && v.trab).length;
+    return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad anotada", "novedades anotadas")}${activa("per") ? " · " + pl(nr, "reporte del personal", "reportes del personal") : ""}${na ? " · " + pl(na, "auto de visita", "autos de visita") : ""}${nv ? " · " + pl(nv, "visita a pie", "visitas a pie") : ""}${nx ? " · " + pl(nx, "persona externa", "personas externas") : ""}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>${cumHTML()}
     <div class="tiles">${tb.map(([k, l]) => tile(k, l, DESCJ[k] || DESC[k], cnt[k])).join("")}</div>${letraBtn()}${instHTML()}`;
   }
   const reg = isTurno(u) && activa("est") ? tile("ronda", ronda ? "Registro en curso" : "Anotar patentes", ronda ? "Seguir anotando patentes" : "Recorrer los estacionamientos", ronda ? ronda.items.length || "•" : 0, 'data-a="estv" data-v="ronda"') : "";
@@ -593,7 +597,7 @@ perm() {
 turno() {
   const s = S.shifts[S.shifts.length - 1], u = me(), R = turnoDatos();
   const fin = `<div class="card fin"><h2 style="margin-top:0">Terminar mi turno</h2><p class="mut" style="margin-top:-4px">Todo lo anotado desde ${dt(R.start)} se junta en un reporte y se envía a la jefatura.</p>
-  <div class="big chico">${activa("est") ? `<div><b>${R.lleg.length}</b>${activa("vis") ? "Autos que llegaron" : "Llegadas"}</div><div><b>${R.sal.length}</b>${activa("vis") ? "Autos que salieron" : "Salidas"}</div><div><b>${R.regs.length}</b>Registros estac.</div>` : ""}${activa("vis") ? `<div><b>${R.vis.length}</b>Visitas a pie</div>` : ""}${activa("paq") ? `<div><b>${R.pin.length + R.pout.length}</b>Encomiendas</div>` : ""}<div><b>${R.news.length}</b>Novedades</div><div class="${R.al.length ? "hot" : ""}"><b>${R.al.length}</b>Alertas</div></div>
+  <div class="big chico">${activa("est") ? `<div><b>${R.lleg.length}</b>${activa("vis") ? "Autos que llegaron" : "Llegadas"}</div><div><b>${R.sal.length}</b>${activa("vis") ? "Autos que salieron" : "Salidas"}</div><div><b>${R.regs.length}</b>Registros estac.</div>` : ""}${activa("vis") ? `<div><b>${R.vis.length}</b>Visitas y externos</div>` : ""}${activa("paq") ? `<div><b>${R.pin.length + R.pout.length}</b>Encomiendas</div>` : ""}<div><b>${R.news.length}</b>Novedades</div><div class="${R.al.length ? "hot" : ""}"><b>${R.al.length}</b>Alertas</div></div>
   <button type="button" class="pk" data-a="tfin" style="width:100%;margin-top:12px">Terminar turno y enviar reporte a la jefatura</button></div>`;
   return (isTurno(u) || u.role === "admin" ? fin : "") + `<h2>Turno actual</h2>${s ? `<div class="card">${nm(s.userId) === s.recibe ? ava(s.userId) : ""}<b>Recibió:</b> ${esc(s.recibe)} · <b>Entregó:</b> ${esc(s.entrega)}<br><b>Guardias:</b> ${esc(s.guards)}<br><b>Equipos:</b> ${esc(s.equipos)}${s.obs ? `<br><b>Obs.:</b> ${esc(s.obs)}` : ""}<br><small>Desde ${dt(s.start)}</small></div>` : '<p class="mut">Aún no hay turnos registrados.</p>'}
   <h2>Registrar relevo de turno</h2>
@@ -635,18 +639,19 @@ est() {
   ${hist.length ? `<details class="card fila"><summary><span><b>${pl(hist.length, "auto que ya salió", "autos que ya salieron")}</b><small>Toca para ver patentes y horarios</small></span></summary><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${hist.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${dt(v.in)}</td><td>${dt(v.out)}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin salidas en estos días.</p>'}`;
 },
 vis() {
-  if (!S.visits) return '<h2>Visitas a pie</h2><p class="mut">Falta un paso para usarla: correr la actualización 8 en Supabase.</p>';
+  if (!S.visits) return '<h2>Visitas y externos</h2><p class="mut">Falta un paso para usarla: correr la actualización 8 en Supabase.</p>';
   const hoy = ymd(now()), l = [...S.visits].sort((a, b) => b.in - a.in), dias = {}, modo = S.rules.visRut || "opcional";
   l.forEach((v) => (dias[ymd(v.in)] = dias[ymd(v.in)] || []).push(v));
-  const fila = (v) => `<div class="card vz" data-k="${esc((v.name + " " + v.depto).toLowerCase())}"><b>${esc(v.name)}</b> · depto ${esc(v.depto)}<br><small>${hm(v.in)} · anotó ${esc(v.by)}</small></div>`;
-  return `<h2>Anotar visita a pie</h2>
+  const fila = (v) => `<div class="card vz" data-k="${esc([v.name, v.depto, v.trab].join(" ").toLowerCase())}"><div class="item"><div><b>${esc(v.name)}</b> · ${v.trab ? esc(v.trab) : "depto " + esc(v.depto)} ${v.trab && !v.out ? '<span class="badge y">Adentro</span>' : ""}<br><small>${v.trab ? `En ${esc(v.depto)} · entró ${hm(v.in)}${v.out ? ", salió " + (ymd(v.out) === ymd(v.in) ? hm(v.out) : dt(v.out)) : ""}` : hm(v.in)} · anotó ${esc(v.by)}</small></div>${v.trab && !v.out ? `<button type="button" class="ghost" data-a="visout" data-id="${v.id}">Marcar salida</button>` : ""}</div></div>`;
+  return `<h2>Anotar quién entra</h2><div class="seg" style="margin:0 0 12px">${[["", "Visita a un depto"], ["1", "Viene a trabajar"]].map(([k, n]) => `<button type="button" data-a="vtipo" data-v="${k}" aria-current="${visTrab === !!k}">${n}</button>`).join("")}</div>
   <form id="f-vis" class="card"><label>Nombre y apellido<input id="v-nom" name="nombre" required autocomplete="off" autocapitalize="words" maxlength="80"></label>
-  <div class="row"><label>Visita al depto<input id="v-dep" name="depto" required inputmode="numeric" autocomplete="off"></label>
+  ${visTrab ? `<label>Empresa u oficio<input id="v-mot" name="motivo" required autocomplete="off" maxlength="80" placeholder="Ej.: pintor, piscina, gasfíter"></label>` : ""}
+  <div class="row">${visTrab ? `<label>¿Dónde trabaja?<input id="v-lug" name="depto" required autocomplete="off" maxlength="80" placeholder="Ej.: piscina"></label>` : `<label>Visita al depto<input id="v-dep" name="depto" required inputmode="numeric" autocomplete="off"></label>`}
   <label>Hora de llegada<input type="time" id="v-hora" name="hora" value="${p2(new Date().getHours())}:${p2(new Date().getMinutes())}" required></label></div>
   ${modo === "no" ? "" : `<label>RUT o pasaporte${modo === "si" ? "" : " (opcional)"}<input id="v-rut" name="rut" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="12.345.678-5"${modo === "si" ? " required" : ""}><small style="display:block;margin-top:6px;font-weight:400">Si preguntan para qué: es solo para el registro de visitas y se borra a los ${S.rules.visDays || 30} días.</small></label>`}
-  <button class="pk">Registrar visita</button></form>
-  ${l.length ? '<input id="v-buscar" type="search" autocomplete="off" aria-label="Buscar por nombre o depto" placeholder="Buscar por nombre o depto" style="margin-top:20px"><p id="v-nada" class="mut" hidden>No hay visitas con ese nombre o depto.</p>' : ""}
-  ${Object.entries(dias).map(([d, x]) => `<div class="vdia"><h2>${d === hoy ? "Hoy" : d === ymd(now() - D) ? "Ayer" : fdate(d).replace(/^./, (c) => c.toUpperCase())} (${x.length})</h2>${x.map(fila).join("")}</div>`).join("") || '<h2>Visitas anotadas</h2><p class="mut">Aún no hay visitas anotadas.</p>'}
+  <button class="pk">${visTrab ? "Registrar entrada" : "Registrar visita"}</button></form>
+  ${l.length ? '<input id="v-buscar" type="search" autocomplete="off" aria-label="Buscar por nombre, depto u oficio" placeholder="Buscar por nombre, depto u oficio" style="margin-top:20px"><p id="v-nada" class="mut" hidden>No hay nadie anotado con eso.</p>' : ""}
+  ${Object.entries(dias).map(([d, x]) => `<div class="vdia"><h2>${d === hoy ? "Hoy" : d === ymd(now() - D) ? "Ayer" : fdate(d).replace(/^./, (c) => c.toUpperCase())} (${x.length})</h2>${x.map(fila).join("")}</div>`).join("") || '<h2>Anotados</h2><p class="mut">Aún no hay nadie anotado.</p>'}
   <p class="mut">Aquí se ven los últimos 3 días. La jefatura revisa los anteriores en el Informe diario. Se borran solas a los ${S.rules.visDays || 30} días.</p>`;
 },
 fun() {
@@ -704,11 +709,11 @@ inf() {
   const I = DAY, pin = I.pkgs.filter((p) => p.in && ymd(p.in) === d), pout = I.pkgs.filter((p) => p.out && ymd(p.out) === d);
   return `<h2>Informe diario de turno</h2>
   <div class="item"><label style="flex:1 1 200px">Día<input type="date" id="i-date" value="${d}"></label><button type="button" data-a="copy" style="margin-top:8px">Copiar informe</button></div>
-  <div class="big">${activa("est") ? `<div><b>${I.park.length}</b>Visitas en estacionamiento</div>` : ""}${activa("vis") ? `<div><b>${I.vis.length}</b>Visitas a pie</div>` : ""}${activa("paq") ? `<div><b>${pin.length}</b>Encomiendas recibidas</div><div><b>${pout.length}</b>Encomiendas entregadas</div>` : ""}<div><b>${I.news.length}</b>Novedades</div>${activa("per") ? `<div><b>${I.reps.length}</b>Reportes del personal</div>` : ""}<div class="hot"><b>${alerts().length}</b>Alertas activas ahora</div></div>
+  <div class="big">${activa("est") ? `<div><b>${I.park.length}</b>Visitas en estacionamiento</div>` : ""}${activa("vis") ? `<div><b>${I.vis.length}</b>Visitas y externos</div>` : ""}${activa("paq") ? `<div><b>${pin.length}</b>Encomiendas recibidas</div><div><b>${pout.length}</b>Encomiendas entregadas</div>` : ""}<div><b>${I.news.length}</b>Novedades</div>${activa("per") ? `<div><b>${I.reps.length}</b>Reportes del personal</div>` : ""}<div class="hot"><b>${alerts().length}</b>Alertas activas ahora</div></div>
   <h2>Turnos</h2>${I.shifts.map((s) => `<div class="card"><b>${hm(s.start)}</b> · Recibió ${esc(s.recibe)}, entregó ${esc(s.entrega)}<br><small>Guardias: ${esc(s.guards)} · Equipos: ${esc(s.equipos)}${s.obs ? " · " + esc(s.obs) : ""}</small></div>`).join("") || '<p class="mut">Sin relevos este día.</p>'}
   <h2>Novedades</h2>${I.news.map((x) => `<div class="card"><b>${hm(x.ts)} · ${esc(x.type)}</b>${x.depto ? " · depto " + esc(x.depto) : ""} ${x.open ? '<span class="badge y">Abierta</span>' : ""}<br>${esc(x.desc)}${x.accion ? `<br><small>Acción: ${esc(x.accion)}</small>` : ""}<br><small>${esc(x.by)}</small>${thumbs(x.photos)}</div>`).join("") || '<p class="mut">Sin novedades.</p>'}
   ${activa("est") ? `<h2>Estacionamientos de visita</h2>${I.park.length ? `<details class="card fila"><summary><span><b>${pl(I.park.length, "auto de visita", "autos de visita")}</b><small>Toca para ver patentes y horarios</small></span></summary><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Sigue dentro"}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin autos de visita este día.</p>'}` : ""}
-  ${activa("vis") ? `<h2>Visitas a pie</h2>${I.vis.length ? `<details class="card fila"><summary><span><b>${pl(I.vis.length, "visita a pie", "visitas a pie")}</b><small>Toca para ver nombres y horarios</small></span></summary><table class="stack"><thead><tr><th>Hora</th><th>Nombre</th><th>Depto</th><th>RUT o pasaporte</th><th>Anotó</th></tr></thead><tbody>${I.vis.map((v) => `<tr><td>${hm(v.in)}</td><td><b>${esc(v.name)}</b></td><td>${esc(v.depto)}</td><td>${esc(v.rut || "—")}</td><td>${esc(v.by)}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin visitas a pie este día.</p>'}` : ""}
+  ${activa("vis") ? `<h2>Visitas y externos</h2>${I.vis.length ? `<details class="card fila"><summary><span><b>${pl(I.vis.length, "persona anotada", "personas anotadas")}</b><small>Toca para ver nombres y horarios</small></span></summary><table class="stack"><thead><tr><th>Entrada</th><th>Nombre</th><th>Viene a</th><th>RUT o pasaporte</th><th>Anotó</th></tr></thead><tbody>${I.vis.map((v) => `<tr><td>${hm(v.in)}</td><td><b>${esc(v.name)}</b></td><td>${v.trab ? `${esc(v.trab)} en ${esc(v.depto)}<br><small>${v.out ? "Salió " + dt(v.out) : "Sin salida marcada"}</small>` : "Depto " + esc(v.depto)}</td><td>${esc(v.rut || "—")}</td><td>${esc(v.by)}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Nadie anotado este día.</p>'}` : ""}
   ${activa("paq") ? `<h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}` : ""}
   ${activa("rec") ? `<h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}` : ""}
   ${activa("per") ? `<h2>Reportes del personal</h2>${I.reps.map(repFila).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}` : ""}
@@ -789,7 +794,7 @@ function infText(d) {
   L.push("TURNOS"); I.shifts.forEach((s) => L.push(`- ${hm(s.start)} recibió ${s.recibe}, entregó ${s.entrega}. Equipos: ${s.equipos}. ${s.obs || ""}`));
   L.push("", "NOVEDADES"); I.news.forEach((x) => L.push(`- ${hm(x.ts)} ${x.type}${x.depto ? " (depto " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`));
   if (activa("est")) { L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}${v.metodo ? " (" + v.metodo + ")" : ""}`)); }
-  if (activa("vis")) L.push("", `VISITAS A PIE: ${I.vis.length} (el detalle queda en la app)`);
+  if (activa("vis")) { L.push("", `VISITAS A PIE: ${I.vis.filter((v) => !v.trab).length} (el detalle queda en la app)`, "", "TRABAJOS EXTERNOS"); I.vis.filter((v) => v.trab).forEach((v) => L.push("- " + trabTxt(v))); }
   if (activa("paq")) { L.push("", "ENCOMIENDAS"); I.pkgs.forEach((p) => { if (p.in && ymd(p.in) === d) L.push(`- Recibida: depto ${p.depto}, ${p.empresa}, ${p.loc}`); if (p.out && ymd(p.out) === d) L.push(`- Entregada: depto ${p.depto}, retiró ${p.who}`); }); }
   if (activa("per")) { L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(r.empresa || r.lugar ? `- ${r.name} (${r.empresa || "externo"}), trabajo externo${r.lugar ? " en " + r.lugar : ""}: ${r.extra}${r.obs ? ". Pendiente: " + r.obs : ""}` : `- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`)); }
   if (activa("est")) { L.push("", "REGISTROS DE ESTACIONAMIENTOS DE VISITA"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${pl(r.found.length, "auto", "autos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`); }); }
@@ -944,11 +949,11 @@ async function onSubmit(e) {
       return act(() => nuevo("estacionamientos", { patente: plate, lugar: x.spot, depto: x.depto, metodo: x.metodo, entrada: iso(h.t) }, plate + x.spot + x.depto + h.k), `Llegada de ${plate} registrada en ${x.spot}`);
     }
     case "f-vis": {
-      const nombre = x.nombre.trim().replace(/\s+/g, " "), depto = x.depto.trim(), rut = rutFmt(x.rut), h = horaDe("#v-hora");
-      if (!nombre || !depto) { toast("Escribe el nombre y el depto"); return; }
+      const nombre = x.nombre.trim().replace(/\s+/g, " "), depto = x.depto.trim(), motivo = (x.motivo || "").trim(), rut = rutFmt(x.rut), h = horaDe("#v-hora");
+      if (!nombre || !depto || (visTrab && !motivo)) { toast(visTrab ? "Escribe el nombre, el oficio y el lugar" : "Escribe el nombre y el depto"); return; }
       if ((S.rules.visRut || "opcional") === "si" && !rut) { toast("Falta el RUT o pasaporte"); return; }
       if (rutMalo(rut) && !confirm(`El RUT ${rut} no calza con su último dígito. Si es un RUT, toca Cancelar y revísalo. Si es un pasaporte, toca Aceptar.`)) return;
-      return act(() => nuevo("visitas", { nombre, depto, rut: rut || null, entrada: iso(h.t) }, nombre + "|" + depto + "|" + rut + "|" + h.k), `Visita de ${nombre} al depto ${depto} registrada`);
+      return act(async () => { await nuevo("visitas", { nombre, depto, motivo: motivo || null, rut: rut || null, entrada: iso(h.t) }, [nombre, depto, motivo, rut, h.k].join("|")); visTrab = false; }, motivo ? `Entrada de ${nombre} registrada. Marca su salida cuando se vaya.` : `Visita de ${nombre} al depto ${depto} registrada`);
     }
     case "f-vcfg": return act(() => reglas({ visRut: x.rut in RUTS ? x.rut : "opcional", visDays: Math.min(365, Math.max(1, parseInt(x.dias) || 30)) }), "Cambios guardados");
     case "f-paq": return act(() => nuevo("encomiendas", { depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs }), "Encomienda registrada");
@@ -985,7 +990,7 @@ async function onClick(e) {
   if (b.closest("#mas")) $("#mas").open = false;
   if (a === "sug") { pickSug(b); return; }
   if (a === "install") { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; render(); } return; }
-  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; $("#main").innerHTML = ""; borr = {}; envios = {}; Object.keys(pend).forEach((k) => delete pend[k]); render(); return; }
+  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; visTrab = false; $("#main").innerHTML = ""; borr = {}; envios = {}; Object.keys(pend).forEach((k) => delete pend[k]); render(); return; }
   if (a === "tab") { if (b.dataset.t === "ayuda" && tab !== "ayuda") ayDe = tab; tab = b.dataset.t; if (tab === "rondas") rondaVer = null; scrollTo(0, 0); render(); return; }
   if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
   if (a === "fl") { flDias = +b.dataset.v; render(); return; }
@@ -1038,6 +1043,8 @@ async function onClick(e) {
       if (!on && !confirm(`¿Quitar ${n}? Dejará de verse para todos en el condominio. Lo anotado no se borra.`)) return;
       return act(() => reglas({ mod: { ...S.rules.mod, [k]: on } }), on ? `${n}: agregada` : `${n}: quitada`);
     }
+    case "vtipo": visTrab = !!b.dataset.v; render(); return;
+    case "visout": return act(() => q(sb.from("visitas").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
     case "nclose": return act(() => q(sb.from("novedades").update({ abierta: false }).eq("id", id)), "Novedad cerrada");
     case "rdone": return act(() => q(sb.from("recados").update({ entregado: true }).eq("id", id)), "Recado entregado");
     case "aread": return act(() => unaVez(sb.from("lecturas").insert({ aviso: id })), "Marcado como leído");
