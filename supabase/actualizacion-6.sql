@@ -1,5 +1,5 @@
--- Relevo · Actualización 6 (incluye la 5). Pégalo completo en Supabase > SQL Editor y presiona Run.
--- Se puede correr más de una vez.
+-- Relevo · Actualización 6 (incluye la 5). Pegue todo el contenido en Supabase > SQL Editor y toque Run.
+-- Se puede ejecutar más de una vez.
 
 -- A) Avisos que enlazan a un reporte
 alter table public.avisos add column if not exists ref text;

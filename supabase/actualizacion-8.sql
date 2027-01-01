@@ -1,5 +1,5 @@
--- Relevo · Actualización 8. Pégalo completo en Supabase > SQL Editor y presiona Run.
--- Va después de actualizacion-7.sql. Se puede correr más de una vez.
+-- Relevo · Actualización 8. Pegue todo el contenido en Supabase > SQL Editor y toque Run.
+-- Va después de actualizacion-7.sql. Se puede ejecutar más de una vez.
 -- Agrega visitas y personas externas, fotos del equipo y cumpleaños. En la app parten apagadas: se agregan en Funciones, con el usuario administrador.
 
 -- A) Visitas y externos: quién entró, a qué depto y a qué hora. El RUT puede quedar vacío.

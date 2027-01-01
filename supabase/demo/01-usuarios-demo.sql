@@ -1,14 +1,14 @@
 -- Relevo · DEMO · 17 usuarios ficticios. SOLO para el proyecto de Supabase de la demo.
--- Antes de Run: cambia CAMBIA-ESTA-CLAVE por una clave de 8 o más caracteres.
--- No guardes la clave en GitHub: el repositorio es público.
--- Si lo corres de nuevo, solo cambia la clave de los usuarios de la demo.
+-- Antes de ejecutar: reemplace CAMBIA-ESTA-CLAVE por una clave de 8 o más caracteres.
+-- No guarde la clave en GitHub: el repositorio es público.
+-- Si se ejecuta de nuevo, solo cambia la clave de los usuarios de la demo.
 do $$
 declare
   clave text := 'CAMBIA-ESTA-CLAVE';
   r record; uid uuid; correo text;
 begin
   if clave like 'CAMBIA%' or length(clave) < 8 then
-    raise exception 'Primero cambia la clave de la línea 7 (mínimo 8 caracteres)';
+    raise exception 'Primero cambie la clave de la línea 7 (mínimo 8 caracteres)';
   end if;
   if exists (select 1 from public.perfiles p join auth.users u on u.id = p.id
              where p.rol::text <> 'admin' and coalesce(u.raw_user_meta_data->>'demo','') <> 'si') then
@@ -17,7 +17,7 @@ begin
   if not exists (select 1 from auth.users where raw_user_meta_data->>'demo' = 'si')
      and (exists (select 1 from public.turnos) or exists (select 1 from public.novedades)
           or exists (select 1 from public.estacionamientos) or exists (select 1 from public.encomiendas)) then
-    raise exception 'Este proyecto ya tiene registros. Revisa que sea el de la demo. No se cambió nada.';
+    raise exception 'Este proyecto ya tiene registros. Revise que sea el de la demo. No se cambió nada.';
   end if;
 
   for r in select * from (values

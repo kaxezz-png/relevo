@@ -1,5 +1,5 @@
--- Relevo · Actualización 7. Pégalo completo en Supabase > SQL Editor y presiona Run.
--- Va después de 01-esquema.sql y actualizacion-6.sql. Se puede correr más de una vez.
+-- Relevo · Actualización 7. Pegue todo el contenido en Supabase > SQL Editor y toque Run.
+-- Va después de 01-esquema.sql y actualizacion-6.sql. Se puede ejecutar más de una vez.
 -- Agrega lo que la app ya usa y faltaba en estos archivos.
 
 -- A) Cómo entró la visita: "Con QR de invitación" o "Sin QR"

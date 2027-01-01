@@ -1,10 +1,10 @@
 -- Relevo · DEMO · Registros ficticios de los últimos días.
--- OJO: borra los registros anteriores y los vuelve a crear con fechas de hoy.
+-- Importante: borra los registros anteriores y los vuelve a crear con fechas de hoy.
 -- Al ejecutarlo recarga los datos al momento y deja programada una recarga diaria
 -- a las 6:15 de Chile (5:15 en invierno, porque el reloj de la tarea usa hora UTC).
--- Se detiene si hay usuarios que no son de la demo. Se puede ejecutar las veces que quieras.
+-- Se detiene si hay usuarios que no son de la demo. Se puede ejecutar las veces que sea necesario.
 -- Necesita actualizacion-8.sql y actualizacion-9.sql (visitas, fichas del equipo y tareas).
--- Para apagar la recarga diaria: select cron.unschedule('recarga-demo');
+-- Para desactivar la recarga diaria: select cron.unschedule('recarga-demo');
 
 create extension if not exists pg_cron with schema pg_catalog;
 
@@ -51,7 +51,7 @@ begin
     foreach t in array array[(hoy - d + time '06:00') at time zone tz, (hoy - d + time '14:00') at time zone tz, (hoy - d + time '22:00') at time zone tz] loop
       if t < now() then
         insert into public.turnos (ts, recibe, entrega, guardias, equipos, obs, por) values (t,
-          gn[(k + 1) % 7 + 1], gn[k % 7 + 1], '2 en portería',
+          gn[(k + 1) % 7 + 1], gn[k % 7 + 1], '2 en conserjería',
           '2 radios, linterna y llaves completas',
           (array['Turno sin novedades.', 'Queda pendiente revisar el portón vehicular.', 'Se entregó la bitácora al día.'])[k % 3 + 1],
           g[(k + 1) % 7 + 1]);
@@ -62,7 +62,7 @@ begin
 
   -- Novedades (las fotos se agregan desde la app)
   insert into public.novedades (ts, tipo, depto, descripcion, accion, abierta, por) values
-    ((hoy - 3 + time '23:40') at time zone tz, 'Ruido molesto', '304', 'Música alta después de las 23:00.', 'Se llamó por citófono y bajaron el volumen.', false, g[1]),
+    ((hoy - 3 + time '23:40') at time zone tz, 'Ruido molesto', '304', 'Música alta después de las 23:00.', 'Se contactó por citófono y se redujo el volumen.', false, g[1]),
     ((hoy - 2 + time '09:15') at time zone tz, 'Mantención', null, 'Visita técnica por mantención de ascensores.', 'Se acompañó al técnico. Trabajo terminado.', false, g[2]),
     ((hoy - 1 + time '07:20') at time zone tz, 'Daño o desperfecto', null, 'El portón vehicular cierra más lento de lo normal.', 'Se avisó al mayordomo.', true, g[3]),
     ((hoy - 1 + time '18:05') at time zone tz, 'Seguridad', null, 'Puerta del quincho encontrada sin llave.', 'Se cerró y se revisó el sector.', false, g[4]),
@@ -70,9 +70,9 @@ begin
 
   insert into public.recados (ts, para, descripcion, entregado, por) values
     ((hoy - 1 + time '16:30') at time zone tz, 'Mayordomo', 'El técnico del portón confirma visita para esta semana.', true, g[4]),
-    (now() - interval '2 hours', 'Depto 512', 'Dejaron las llaves del quincho en conserjería.', false, g[5]);
+    (now() - interval '2 hours', 'Depto. 512', 'Las llaves del quincho quedaron en conserjería.', false, g[5]);
 
-  -- Autos de visita del último mes: más movimiento de viernes a domingo y en la tarde.
+  -- Vehículos de visita del último mes: más movimiento de viernes a domingo y en la tarde.
   -- Las patentes empiezan con AE: esa combinación no existe en patentes reales de cuatro letras.
   perform setseed(0.42);
   k := 0;
@@ -91,7 +91,7 @@ begin
       end if;
     end loop;
   end loop;
-  -- Dos casos para mostrar las alertas: una visita que se quedó de más y una patente que se repite.
+  -- Dos casos para mostrar las alertas: una visita que superó el tiempo máximo y una patente que se repite.
   insert into public.estacionamientos (patente, lugar, depto, entrada, metodo, por)
     values ('AEMO15', 'V59', '702', now() - interval '5 hours', 'Sin QR', g[1]);
   insert into public.estacionamientos (patente, lugar, depto, entrada, salida, metodo, por)
@@ -105,7 +105,7 @@ begin
     ('203', 'Blue Express', 'Bodega bicicletero', 'Alfombra enrollada.', (hoy - 2 + time '12:10') at time zone tz, (hoy - 1 + time '19:45') at time zone tz, 'Paula Rivas', g[6]),
     ('905', 'Chilexpress', 'Bodega bicicletero', 'Bicicleta en caja.', (hoy - 1 + time '11:30') at time zone tz, (hoy - 1 + time '20:30') at time zone tz, 'Tomás Vera', g[7]);
 
-  -- Visitas y personas externas, con nombres inventados. Sin RUT, para no usar por error el de una persona real.
+  -- Visitas y personas externas, con nombres ficticios. Sin RUT, para no usar por error el de una persona real.
   insert into public.visitas (entrada, nombre, depto, por)
     select x.t, x.n, x.d, g[x.p] from (values
       ((hoy - 2 + time '11:20') at time zone tz, 'Marisol Tapia', '304', 2), ((hoy - 2 + time '19:45') at time zone tz, 'Iván Contreras', '702', 4),
@@ -122,19 +122,19 @@ begin
     select (hoy - 1 + time '11:30') at time zone tz, 'Trabajo externo', 'Limpieza de filtro y medición de cloro.', 'Falta cloro para la próxima semana.', 'Piscina', empresa, id
     from public.perfiles where usuario = 'piscina';
 
-  -- Tareas: pendientes, una hecha y una que no se pudo.
+  -- Tareas: pendientes, una realizada y una no realizada.
   insert into public.tareas (ts, de, para, que, vence, estado, nota, hecha_por, hecha_ts) values
     ((hoy - 1 + time '10:20') at time zone tz, may, 'conserjeria', 'Revisar que el portón cierre bien en cada turno.', hoy + 2, 'pendiente', null, null, null),
     ((hoy - 1 + time '10:25') at time zone tz, may, g[1]::text, 'Cambiar la pila del control del portón.', hoy, 'pendiente', null, null, null),
     ((hoy - 1 + time '10:30') at time zone tz, may, a[1]::text, 'Limpiar los vidrios del hall antes de la reunión del comité.', hoy + 3, 'pendiente', null, null, null),
-    ((hoy - 2 + time '12:00') at time zone tz, com, may::text, 'Pedir dos cotizaciones para pintar la reja.', hoy + 6, 'pendiente', null, null, null),
+    ((hoy - 2 + time '12:00') at time zone tz, com, may::text, 'Solicitar dos cotizaciones para pintar la reja.', hoy + 6, 'pendiente', null, null, null),
     ((hoy - 3 + time '09:00') at time zone tz, may, j[1]::text, 'Podar los arbustos del acceso norte.', hoy - 1, 'hecha', null, j[1], (hoy - 1 + time '15:10') at time zone tz),
     ((hoy - 3 + time '09:05') at time zone tz, may, a[3]::text, 'Lavar los contenedores de basura.', hoy - 1, 'no', 'No había agua por el corte.', a[3], (hoy - 1 + time '15:45') at time zone tz);
-  -- Fecha de ingreso inventada, para mostrar el tiempo en el condominio en Mi perfil.
+  -- Fecha de ingreso ficticia, para mostrar el tiempo en el condominio en Mi perfil.
   update public.perfiles p set ingreso = date '2020-03-16' + 131 * x.n::int
     from (select id, row_number() over (order by usuario) n from public.perfiles where rol::text <> 'admin') x where x.id = p.id;
 
-  -- Cumpleaños inventados: uno hoy, otro en 4 días y el resto durante el año. Las fotos que se suban se mantienen.
+  -- Cumpleaños ficticios: uno hoy, otro en 4 días y el resto durante el año. Las fotos que se suban se mantienen.
   insert into public.fichas (usuario, cumple) select p.id, to_char(hoy + case p.usuario when 'aseo2' then 0 when 'guardia3' then 4 else 20 + 19 * n::int end, 'MM-DD')
     from (select id, usuario, row_number() over (order by usuario) n from public.perfiles where rol::text not in ('admin', 'externo')) p
     on conflict (usuario) do update set cumple = excluded.cumple;
@@ -166,17 +166,17 @@ begin
     select av, x, (hoy - 2 + time '15:00') at time zone tz from unnest(g[1:5] || a[1:4] || j[1:1]) x;
   insert into public.avisos (ts, de, para, titulo, cuerpo)
     values ((hoy - 1 + time '11:00') at time zone tz, may, 'conserjeria', 'Técnico del portón',
-      'Esta semana viene el técnico del portón. Déjenlo pasar y anoten la hora de llegada.') returning id into av;
+      'El técnico del portón realizará una visita esta semana. Se solicita permitir su ingreso y registrar la hora de llegada.') returning id into av;
   insert into public.lecturas (aviso, usuario, ts)
     select av, x, (hoy - 1 + time '15:00') at time zone tz from unnest(g[1:3]) x;
   insert into public.avisos (ts, de, para, titulo, cuerpo)
-    values ((hoy - 1 + time '12:00') at time zone tz, com, 'personal', 'Gracias por el trabajo',
-      'El comité agradece cómo quedaron el quincho y los jardines.');
+    values ((hoy - 1 + time '12:00') at time zone tz, com, 'personal', 'Reconocimiento al personal',
+      'El comité agradece el trabajo realizado en el quincho y los jardines.');
 
   -- Permisos: uno aprobado, uno rechazado y dos pendientes
   insert into public.permisos (ts, por, tipo, desde, hasta, hora, motivo, estado, respuesta, resp_por, resp_ts) values
     ((hoy - 3 + time '12:00') at time zone tz, a[1], 'Hora médica', hoy + 2, null, '10:30', 'Control médico anual.', 'aprobado', 'Aprobado. Coordine con Gladys.', may, (hoy - 2 + time '09:00') at time zone tz),
-    ((hoy - 2 + time '13:00') at time zone tz, g[6], 'Cambio de turno', hoy, null, null, 'Cambio con un compañero.', 'rechazado', 'Ese día falta gente en la noche.', may, (hoy - 1 + time '09:00') at time zone tz),
+    ((hoy - 2 + time '13:00') at time zone tz, g[6], 'Cambio de turno', hoy, null, null, 'Cambio con un compañero.', 'rechazado', 'Ese día no hay cobertura para el turno de noche.', may, (hoy - 1 + time '09:00') at time zone tz),
     ((hoy - 1 + time '17:00') at time zone tz, j[2], 'Día libre', hoy + 7, hoy + 8, null, 'Trámite familiar.', 'pendiente', null, null, null),
     (now() - interval '4 hours', g[2], 'Salir antes del turno', hoy + 3, null, '20:00', 'Reunión de apoderados.', 'pendiente', null, null, null);
 end $$;
@@ -197,7 +197,7 @@ begin
   insert into public.perfiles (id, usuario, nombre, rol, empresa, vence) values (uid, 'piscina', 'Andrés Olate', 'externo', 'Piscinas Sur', current_date + 60);
 end $$;
 
--- La demo muestra las visitas, las tareas, las fotos y los cumpleaños. Lo que cambies después en Funciones se respeta.
+-- La demo muestra las visitas, las tareas, las fotos y los cumpleaños. Los cambios posteriores en Funciones se conservan.
 update public.config set reglas = reglas || jsonb_build_object('mod', coalesce(reglas->'mod', '{}') || '{"vis": true, "foto": true, "cumple": true, "tar": true}') where id = 1;
 
 select demo.recargar();
@@ -208,6 +208,6 @@ union all select 'novedades', count(*) from public.novedades
 union all select 'reportes', count(*) from public.reportes
 union all select 'avisos', count(*) from public.avisos
 union all select 'permisos', count(*) from public.permisos
-union all select 'autos de visita', count(*) from public.estacionamientos
+union all select 'vehículos de visita', count(*) from public.estacionamientos
 union all select 'encomiendas', count(*) from public.encomiendas
 union all select 'recarga diaria activa', count(*) from cron.job where jobname = 'recarga-demo' and active;

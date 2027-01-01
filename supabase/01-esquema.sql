@@ -1,6 +1,6 @@
 -- =====================================================================
 --  BITÁCORA DE CONSERJERÍA · Esquema de base de datos para Supabase
---  Pégalo completo en Supabase > SQL Editor > New query y presiona Run.
+--  Pegue todo el contenido en Supabase > SQL Editor > New query y toque Run.
 --  Se puede ejecutar más de una vez sin romper nada.
 -- =====================================================================
 

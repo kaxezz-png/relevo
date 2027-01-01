@@ -1,7 +1,7 @@
 {
   "name": "Relevo Demo · Bitácora de conserjería",
   "short_name": "Relevo Demo",
-  "description": "Libro de novedades digital para conserjería y personal del condominio.",
+  "description": "Bitácora digital para la conserjería y el personal del condominio.",
   "lang": "es-CL",
   "start_url": "./",
   "scope": "./",
