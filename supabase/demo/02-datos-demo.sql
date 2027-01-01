@@ -202,7 +202,7 @@ begin
       insert into public.reportes (ts, area, tareas, extra, obs, por, trabajos) values (
         (hoy - d + time '15:30' + k * interval '10 minutes') at time zone tz, 'Jardinería',
         jsonb_build_array(jsonb_build_array('Riego', 1),
-          case when k = 2 then jsonb_build_array('Corte de pasto', 1) else jsonb_build_array('Corte de pasto', 0, 'No correspondía hoy') end,
+          case when k = 2 or d = 1 then jsonb_build_array('Corte de pasto', 1) else jsonb_build_array('Corte de pasto', 0, 'No correspondía hoy') end,
           case when k = 1 then jsonb_build_array('Poda', 1) else jsonb_build_array('Poda', 0, 'Faltó tiempo') end, jsonb_build_array('Recolección de hojas', 1)),
         null, case when k = 1 and d = 1 then 'Un aspersor del jardín norte pierde agua.' end, j[k],
         case when k = 1 and d = 1 then (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', x.id, 'que', x.que, 'est', x.estado, 'ini', x.inicio, 'fin', x.hecha_ts,
