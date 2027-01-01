@@ -1,5 +1,5 @@
--- Relevo · Actualización 9. Pégalo completo en Supabase > SQL Editor y presiona Run.
--- Va después de actualizacion-8.sql. Se puede correr más de una vez.
+-- Relevo · Actualización 9. Pegue todo el contenido en Supabase > SQL Editor y toque Run.
+-- Va después de actualizacion-8.sql. Se puede ejecutar más de una vez.
 -- Agrega tareas y la fecha de ingreso de cada persona. Las tareas parten apagadas: se agregan en Funciones, con el usuario administrador.
 
 -- A) Desde cuándo trabaja cada persona en el condominio. Solo el administrador la cambia; cada uno la ve en Mi perfil.

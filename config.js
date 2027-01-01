@@ -1,10 +1,10 @@
 // =====================================================================
-//  CONFIGURACIÓN · Aquí van los datos del proyecto de Supabase.
+//  CONFIGURACIÓN · Datos del proyecto de Supabase.
 //  Supabase > Project Settings > API (o "Connect"):
 //    url → Project URL
 //    key → anon public key (o "publishable key")
-//  Esta llave es pública a propósito: la seguridad la ponen las reglas
-//  RLS de la base de datos. Nunca ponga aquí la "service_role key".
+//  Esta llave es pública por diseño: la seguridad depende de las reglas
+//  RLS de la base de datos. No incluya aquí la "service_role key".
 // =====================================================================
 window.BITACORA_CONFIG = {
   url: "https://nhrzxwclburmbhqvarcl.supabase.co",

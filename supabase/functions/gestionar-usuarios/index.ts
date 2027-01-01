@@ -32,9 +32,9 @@ Deno.serve(async (req) => {
     // ¿Quién está llamando? Debe ser un administrador activo.
     const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const { data: quien, error: e1 } = await admin.auth.getUser(token);
-    if (e1 || !quien?.user) return responder({ error: "Sesión no válida. Vuelva a entrar a la app." }, 401);
+    if (e1 || !quien?.user) return responder({ error: "Sesión no válida. Ingrese nuevamente." }, 401);
     const { data: perfil } = await admin.from("perfiles").select("rol, activo").eq("id", quien.user.id).single();
-    if (!perfil || perfil.rol !== "admin" || !perfil.activo) return responder({ error: "Solo el administrador puede hacer esto" }, 403);
+    if (!perfil || perfil.rol !== "admin" || !perfil.activo) return responder({ error: "Solo el administrador puede realizar esta acción" }, 403);
 
     const b = await req.json();
     const usuario = String(b.usuario ?? "").trim().toLowerCase();
@@ -42,9 +42,9 @@ Deno.serve(async (req) => {
     if (b.accion === "crear") {
       if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return responder({ error: "El usuario debe tener de 3 a 30 letras o números, sin espacios" }, 400);
       if (String(b.clave ?? "").length < 8) return responder({ error: "La clave debe tener al menos 8 caracteres" }, 400);
-      if (!["admin", "jefatura", "conserje", "guardia", "personal", "externo"].includes(b.rol)) return responder({ error: "Rol no válido" }, 400);
+      if (!["admin", "jefatura", "conserje", "guardia", "personal", "externo"].includes(b.rol)) return responder({ error: "Cargo no válido" }, 400);
       const vence = /^\d{4}-\d{2}-\d{2}$/.test(String(b.vence ?? "")) ? b.vence : null;
-      if (b.rol === "externo" && !vence) return responder({ error: "Al personal externo hay que ponerle una fecha de término del acceso" }, 400);
+      if (b.rol === "externo" && !vence) return responder({ error: "El personal externo requiere una fecha de término del acceso" }, 400);
       const { data, error } = await admin.auth.admin.createUser({ email: usuario + DOMINIO, password: b.clave, email_confirm: true });
       if (error) return responder({ error: error.message.includes("already") ? "Ese usuario ya existe" : error.message }, 400);
       const { error: e2 } = await admin.from("perfiles").insert({
