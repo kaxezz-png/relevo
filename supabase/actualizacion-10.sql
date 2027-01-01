@@ -1,6 +1,7 @@
 -- Relevo · Actualización 10. Pegue todo el contenido en Supabase > SQL Editor y toque Run.
 -- Va después de actualizacion-9.sql. Se puede ejecutar más de una vez.
--- Agrega llaves y encargos (cargo fijo). Ambas funciones parten apagadas: se agregan en Funciones, con el usuario administrador.
+-- Agrega llaves y encargos (cargo fijo), que parten apagados: se agregan en Funciones, con el usuario administrador.
+-- Agrega también las fotos de antes y después en los reportes y en las tareas.
 
 -- A) Inventario de llaves. Con nombre, se controla cada llave. Sin nombre, solo la cantidad total de esa torre o espacio.
 create table if not exists public.llaves (
@@ -94,7 +95,20 @@ grant update (cantidad, activa) on public.llaves to authenticated;
 grant update (cierre, cierre_por, perdida) on public.llaves_mov to authenticated;
 grant update (entrega, entregado_a, entrega_por) on public.encargos to authenticated;
 
--- F) Son datos personales: los préstamos cerrados se borran al año y los encargos entregados, a los 90 días.
+-- F) Fotos de antes y después. En "fotos" queda el resultado. Si la jefatura solicita una foto, la tarea no se puede marcar realizada sin ella.
+alter table public.reportes add column if not exists fotos_antes text[] not null default '{}';
+alter table public.tareas add column if not exists fotos text[] not null default '{}';
+alter table public.tareas add column if not exists fotos_antes text[] not null default '{}';
+alter table public.tareas add column if not exists pide_foto boolean not null default false;
+grant update (fotos, fotos_antes) on public.tareas to authenticated;
+drop policy if exists tar_responder on public.tareas;
+create policy tar_responder on public.tareas for update to authenticated
+  using (public.es_jefe() or (public.tarea_mia(para) and (estado = 'pendiente' or hecha_por = auth.uid())))
+  with check ((public.es_jefe() or public.tarea_mia(para))
+    and ((estado = 'pendiente' and hecha_por is null) or (estado <> 'pendiente' and hecha_por = auth.uid()))
+    and (estado <> 'hecha' or not pide_foto or cardinality(fotos) > 0));
+
+-- G) Son datos personales: los préstamos cerrados se borran al año y los encargos entregados, a los 90 días.
 create extension if not exists pg_cron with schema pg_catalog;
 select cron.schedule('limpiar-llaves-encargos', '45 9 * * *', $$
   delete from public.llaves_mov where cierre < now() - interval '1 year';

@@ -121,8 +121,9 @@ begin
     (now() - interval '50 minutes', 'Mauricio Lobos', 'Técnico de ascensores', 'Ascensor torre B', null, g[7]);
   -- Persona externa con usuario propio: su acceso se renueva con cada recarga.
   update public.perfiles set vence = hoy + 60 where usuario = 'piscina';
-  insert into public.reportes (ts, area, extra, obs, lugar, empresa, por)
-    select (hoy - 1 + time '11:30') at time zone tz, 'Trabajo externo', 'Limpieza de filtro y medición de cloro.', 'Falta cloro para la próxima semana.', 'Piscina', empresa, id
+  insert into public.reportes (ts, area, extra, obs, lugar, empresa, por, fotos_antes, fotos)
+    select (hoy - 1 + time '11:30') at time zone tz, 'Trabajo externo', 'Retiro de hojas, limpieza de filtro y medición de cloro.', 'Falta cloro para la próxima semana.', 'Piscina', empresa, id,
+      array['demo/piscina-antes.webp'], array['demo/piscina-despues.webp']
     from public.perfiles where usuario = 'piscina';
 
   -- Llaves: las de torre, espacios comunes y salas técnicas se controlan una por una; las copias de departamentos, por el total.
@@ -156,14 +157,14 @@ begin
       lateral (select jsonb_agg(jsonb_build_object('t', 'e', 'id', c.id, 'n', c.que || ' (depto. ' || c.depto || ')', 'e', 1, 'h', 1)) l
         from public.encargos c where c.ts < t.ts and (c.entrega is null or c.entrega > t.ts)) e;
 
-  -- Tareas: pendientes, una realizada y una no realizada.
-  insert into public.tareas (ts, de, para, que, vence, estado, nota, hecha_por, hecha_ts) values
-    ((hoy - 1 + time '10:20') at time zone tz, may, 'conserjeria', 'Revisar que el portón cierre bien en cada turno.', hoy + 2, 'pendiente', null, null, null),
-    ((hoy - 1 + time '10:25') at time zone tz, may, g[1]::text, 'Cambiar la pila del control del portón.', hoy, 'pendiente', null, null, null),
-    ((hoy - 1 + time '10:30') at time zone tz, may, a[1]::text, 'Limpiar los vidrios del hall antes de la reunión del comité.', hoy + 3, 'pendiente', null, null, null),
-    ((hoy - 2 + time '12:00') at time zone tz, com, may::text, 'Solicitar dos cotizaciones para pintar la reja.', hoy + 6, 'pendiente', null, null, null),
-    ((hoy - 3 + time '09:00') at time zone tz, may, j[1]::text, 'Podar los arbustos del acceso norte.', hoy - 1, 'hecha', null, j[1], (hoy - 1 + time '15:10') at time zone tz),
-    ((hoy - 3 + time '09:05') at time zone tz, may, a[3]::text, 'Lavar los contenedores de basura.', hoy - 1, 'no', 'No había agua por el corte.', a[3], (hoy - 1 + time '15:45') at time zone tz);
+  -- Tareas: pendientes, una realizada y una no realizada. Las fotos son dibujos ficticios de la carpeta demo/fotos.
+  insert into public.tareas (ts, de, para, que, vence, estado, nota, hecha_por, hecha_ts, pide_foto, fotos_antes, fotos) values
+    ((hoy - 1 + time '10:20') at time zone tz, may, 'conserjeria', 'Revisar que el portón cierre bien en cada turno.', hoy + 2, 'pendiente', null, null, null, false, '{}'::text[], '{}'::text[]),
+    ((hoy - 1 + time '10:25') at time zone tz, may, g[1]::text, 'Cambiar la pila del control del portón.', hoy, 'pendiente', null, null, null, false, '{}', '{}'),
+    ((hoy - 1 + time '10:30') at time zone tz, may, a[1]::text, 'Limpiar los vidrios del hall antes de la reunión del comité.', hoy + 3, 'pendiente', null, null, null, true, '{}', '{}'),
+    ((hoy - 2 + time '12:00') at time zone tz, com, may::text, 'Solicitar dos cotizaciones para pintar la reja.', hoy + 6, 'pendiente', null, null, null, false, '{}', '{}'),
+    ((hoy - 3 + time '09:00') at time zone tz, may, j[1]::text, 'Cortar el pasto del acceso norte.', hoy - 1, 'hecha', null, j[1], (hoy - 1 + time '15:10') at time zone tz, true, array['demo/pasto-antes.webp'], array['demo/pasto-despues.webp']),
+    ((hoy - 3 + time '09:05') at time zone tz, may, a[3]::text, 'Lavar los contenedores de basura.', hoy - 1, 'no', 'No había agua por el corte.', a[3], (hoy - 1 + time '15:45') at time zone tz, false, '{}', '{}');
   -- Fecha de ingreso ficticia, para mostrar el tiempo en el condominio en Mi perfil.
   update public.perfiles p set ingreso = date '2020-03-16' + 131 * x.n::int
     from (select id, row_number() over (order by usuario) n from public.perfiles where rol::text <> 'admin') x where x.id = p.id;
@@ -176,12 +177,13 @@ begin
   -- Reportes de aseo y jardinería
   for d in reverse 3..1 loop
     for k in 1..6 loop
-      insert into public.reportes (ts, area, tareas, extra, obs, por) values (
+      insert into public.reportes (ts, area, tareas, extra, obs, por, fotos_antes, fotos) values (
         (hoy - d + time '16:00' + k * interval '6 minutes') at time zone tz, 'Aseo',
         jsonb_build_array(jsonb_build_array('Hall y ascensores', 1), jsonb_build_array('Escaleras', 1),
           jsonb_build_array('Sala de basura', case when k = 3 then 0 else 1 end), jsonb_build_array('Quincho', case when k % 2 = 0 then 1 else 0 end)),
         case when k = 2 then 'Limpieza de vidrios de la entrada.' end,
-        case when k = 3 then 'Falta cloro para la sala de basura.' end, a[k]);
+        case when k = 3 then 'Falta cloro para la sala de basura.' end, a[k],
+        case when k = 1 and d = 1 then array['demo/basura-antes.webp'] else '{}' end, case when k = 1 and d = 1 then array['demo/basura-despues.webp'] else '{}' end);
     end loop;
     for k in 1..2 loop
       insert into public.reportes (ts, area, tareas, extra, obs, por) values (

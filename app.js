@@ -39,8 +39,8 @@ const MODS = [
   ["llav", "Llaves", "Inventario por torre o espacio, préstamos y revisión en cada cambio de turno.", ["llav"]],
   ["rec", "Recados", "Mensajes para residentes o proveedores.", ["rec"]],
   ["perm", "Permisos", "Solicitudes del personal y respuesta de la jefatura.", ["perm"]],
-  ["tar", "Tareas", "Tareas asignadas a una persona o a un equipo, con su estado.", ["tar"]],
-  ["per", "Reportes del personal", "Aseo, jardinería, otras áreas y trabajadores externos.", ["per", "rep", "trab", "hist"]],
+  ["tar", "Tareas", "Tareas asignadas a una persona o a un equipo, con su estado y una foto del resultado.", ["tar"]],
+  ["per", "Reportes del personal", "Trabajo diario de aseo, jardinería, otras áreas y personal externo, con fotos de antes y después.", ["per", "rep", "trab", "hist"]],
   ["foto", "Fotos del equipo", "Fotografía de cada persona junto a su nombre.", []],
   ["cumple", "Cumpleaños", "Muestra en Inicio los cumpleaños del día.", []]
 ];
@@ -126,9 +126,9 @@ const mPark = (r) => ({ id: r.id, plate: r.patente, spot: r.lugar, depto: r.dept
 const mPkg = (r) => ({ id: r.id, depto: r.depto, empresa: r.empresa || "", loc: r.ubicacion || "", obs: r.obs || "", in: ms(r.llegada), out: ms(r.retiro), who: r.retira || "", by: nm(r.por) });
 const mNews = (r) => ({ id: r.id, userId: r.por, ts: ms(r.ts), type: r.tipo, depto: r.depto || "", desc: r.descripcion, accion: r.accion || "", photos: r.fotos || [], open: r.abierta, by: nm(r.por) });
 const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
-const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], empresa: r.empresa || "", lugar: r.lugar || "" });
+const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], antes: r.fotos_antes || [], empresa: r.empresa || "", lugar: r.lugar || "" });
 const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
-const mTar = (r) => ({ id: r.id, ts: ms(r.ts), from: r.de, to: r.para, que: r.que, vence: r.vence || "", estado: r.estado, nota: r.nota || "", byId: r.hecha_por, by: r.hecha_por ? nm(r.hecha_por) : "", byTs: ms(r.hecha_ts) });
+const mTar = (r) => ({ id: r.id, ts: ms(r.ts), from: r.de, to: r.para, que: r.que, vence: r.vence || "", estado: r.estado, nota: r.nota || "", byId: r.hecha_por, by: r.hecha_por ? nm(r.hecha_por) : "", byTs: ms(r.hecha_ts), photos: r.fotos || [], antes: r.fotos_antes || [], pide: !!r.pide_foto });
 const mKey = (r) => ({ id: r.id, g: r.grupo, n: r.nombre || "", cant: r.cantidad, on: r.activa });
 const mMov = (r) => ({ id: r.id, ts: ms(r.ts), key: r.llave, ext: r.tipo === "extravio", cant: r.cantidad, cual: r.cual || "", who: r.quien || "", dep: r.depto || "", nota: r.nota || "", by: nm(r.por), end: ms(r.cierre), endBy: r.cierre_por ? nm(r.cierre_por) : "", perd: !!r.perdida });
 // Revisión del cambio de turno. Cada línea: t ("l" llave o "e" encargo), id, g grupo, n nombre, e esperadas, h las que hay.
@@ -277,8 +277,25 @@ function pickSug(b) {
 function onFocus(e) { const t = e.target; if (t.id && sugList(t.id)) { t.setAttribute("autocomplete", "off"); if (t.id.startsWith("w-")) suggest(t); } }
 
 // ---------- Fotos ----------
-const photoField = (id) => `<label>Fotos<input type="file" id="${id}" accept="image/*" capture="environment" multiple data-ph="${id}"></label><div class="thumbs" id="${id}-prev"></div>`;
-const thumbs = (a) => (a && a.length ? `<div class="thumbs">${a.map((p) => `<img data-path="${esc(p)}" alt="Foto adjunta">`).join("")}</div>` : "");
+const photoField = (id, t = "Fotos") => `<div class="phf" role="group" aria-label="${t}"><b>${t}</b><div class="btns"><label class="bfile">Tomar foto<input type="file" id="${id}" accept="image/*" capture="environment" data-ph="${id}"></label><label class="bfile">Abrir galería<input type="file" id="${id}-g" accept="image/*" multiple data-ph="${id}"></label></div><div class="thumbs" id="${id}-prev"></div></div>`;
+const antesDespues = (a, d) => `${photoField(a, "Antes (opcional)")}${photoField(d, "Después")}<p class="mut" style="margin:-4px 0 14px">Fotografíe el lugar de trabajo, sin personas. La foto de antes se guarda al elegirla: puede cerrar la aplicación y continuar más tarde.</p>`;
+const thumbs = (a, alt = "Foto adjunta") => (a && a.length ? `<div class="thumbs">${a.map((p) => `<button type="button" class="th" data-a="ver" aria-label="Ampliar: ${alt}"><img data-path="${esc(p)}"${urls[p] ? ` src="${esc(urls[p])}"` : ""} alt="${alt}"></button>`).join("")}</div>` : "");
+// Con fotos de antes, se muestran las dos columnas para comparar.
+const comparaFotos = (x) => (x.antes.length ? `<div class="ad"><div><small>Antes</small>${thumbs(x.antes, "Foto de antes")}</div><div><small>Después</small>${thumbs(x.photos, "Foto de después") || '<p class="mut">Sin foto</p>'}</div></div>` : thumbs(x.photos));
+const nFotos = (x) => x.photos.length + (x.antes || []).length;
+function verFoto(im) {
+  const d = document.createElement("dialog"); d.className = "visor"; d.setAttribute("aria-label", im.alt);
+  d.innerHTML = `<img src="${esc(im.src)}" alt="${esc(im.alt)}"><button type="button">Cerrar</button>`;
+  document.body.append(d); d.addEventListener("click", () => d.close()); d.addEventListener("close", () => d.remove()); d.showModal();
+}
+// La foto de "antes" se sube al elegirla y el celular recuerda su ruta: la de "después" puede tomarse horas más tarde.
+const esAntes = (k) => k === "r-antes" || k === "t-antes" || k.startsWith("ka-"), AK = () => "relevo-antes-" + cur;
+function cargaAntes() {
+  try { Object.entries(JSON.parse(localStorage.getItem(AK()) || "{}")).forEach(([k, l]) => { pend[k] = l.filter((f) => now() - f.ts < (k.startsWith("ka-") ? 60 : 3) * D); }); } catch (e) {}
+}
+function guardaAntes() {
+  try { const o = {}; Object.keys(pend).filter(esAntes).forEach((k) => { const l = pend[k].filter((f) => f.path).map((f) => ({ path: f.path, ts: f.ts || now() })); if (l.length) o[k] = l; }); localStorage.setItem(AK(), JSON.stringify(o)); } catch (e) {}
+}
 function compress(file) {
   return new Promise((res) => {
     const im = new Image(), u = URL.createObjectURL(file);
@@ -295,14 +312,19 @@ async function upload(k) {
   const out = [];
   for (const f of pend[k] || []) {
     // Si un intento falla a la mitad, las fotos que ya subieron no se suben de nuevo.
-    if (!f.path) { const path = `${cur}/${crypto.randomUUID()}.jpg`; await q(sb.storage.from("fotos").upload(path, f.blob, { contentType: "image/jpeg" })); f.path = path; }
+    if (!f.path) { f.sube = f.sube || (async () => { const path = `${cur}/${crypto.randomUUID()}.jpg`; try { await q(sb.storage.from("fotos").upload(path, f.blob, { contentType: "image/jpeg" })); f.path = path; } finally { f.sube = null; } })(); await f.sube; }
     out.push(f.path);
   }
   return out;
 }
-function verPend(k) { const pv = $("#" + k + "-prev"); if (pv) pv.innerHTML = (pend[k] || []).map((s) => `<img src="${esc(s.url)}" alt="Foto por adjuntar">`).join(""); }
+function verPend(k) {
+  const pv = $("#" + k + "-prev"), l = pend[k] || []; if (!pv) return;
+  pv.innerHTML = l.map((s) => `<img ${s.url ? `src="${esc(s.url)}"` : `data-path="${esc(s.path)}"`} alt="Foto por adjuntar">`).join("") + (l.length ? `<button type="button" class="ghost" data-a="phq" data-k="${k}">Quitar ${l.length > 1 ? "fotos" : "foto"}</button>` : "");
+}
 async function fillPhotos() {
-  const imgs = [...document.querySelectorAll("img[data-path]")], falta = [...new Set(imgs.map((i) => i.dataset.path).filter((p) => !urls[p]))];
+  const imgs = [...document.querySelectorAll("img[data-path]")];
+  if (CFG.demo) imgs.forEach((i) => { const p = i.dataset.path; if (p.startsWith("demo/")) urls[p] = "fotos/" + p.slice(5); }); // imágenes ficticias incluidas en la demostración
+  const falta = [...new Set(imgs.map((i) => i.dataset.path).filter((p) => !urls[p]))];
   if (falta.length) {
     try { const r = await q(sb.storage.from("fotos").createSignedUrls(falta, 3600)); r.forEach((x) => x.signedUrl && (urls[x.path] = x.signedUrl)); } catch (e) {}
   }
@@ -359,12 +381,13 @@ const tarBadge = (x) => { const [c, l] = x.estado === "hecha" ? ["g", "Realizada
 function tarCard(x) {
   const u = me(), de = [x.from === u.id ? "Registrada por usted" : "De " + esc(nm(x.from)), x.to !== u.id ? "para " + esc(toLabel(x.to)) : "", x.vence ? "para " + cuando(x.vence) : ""].filter(Boolean).join(" · ");
   return `<div class="card"><b>${esc(x.que)}</b>${atrasada(x) ? " " + tarBadge(x) : ""}<br><small>${ava(x.from)}${de}</small>
+  <details class="pwd fot"${x.pide || (pend["ka-" + x.id] || []).length || (pend["kd-" + x.id] || []).length ? " open" : ""}><summary>${x.pide ? "<b>Requiere una foto del resultado</b>" : "Agregar fotos"}</summary><div style="margin-top:8px">${antesDespues("ka-" + x.id, "kd-" + x.id)}</div></details>
   <div class="btns" style="margin-top:12px"><button type="button" class="ok" data-a="tok" data-id="${x.id}">Marcar realizada</button></div>
   <details class="pwd"><summary>No se pudo realizar</summary><form class="tnof ret" data-id="${x.id}"><input name="nota" id="tn-${x.id}" placeholder="¿Por qué?" required autocomplete="off"><button>Enviar</button></form></details></div>`;
 }
 function tarTabla(l) {
   const u = me(), boss = isBoss(u);
-  return `<table class="stack"><thead><tr><th>Tarea</th><th>Para</th><th>Estado</th></tr></thead><tbody>${l.map((x) => `<tr><td><b>${esc(x.que)}</b>${x.vence ? `<br><small>Para ${cuando(x.vence)}</small>` : ""}</td><td>${esc(toLabel(x.to))}</td><td>${tarBadge(x)}${x.estado === "pendiente" ? "" : `<br><small>${esc(x.by)} · ${dt(x.byTs)}${x.nota ? "<br>" + esc(x.nota) : ""}</small>`}
+  return `<table class="stack"><thead><tr><th>Tarea</th><th>Para</th><th>Estado</th></tr></thead><tbody>${l.map((x) => `<tr><td><b>${esc(x.que)}</b>${x.vence ? `<br><small>Para ${cuando(x.vence)}</small>` : ""}${x.estado === "pendiente" && x.pide ? "<br><small>Requiere una foto</small>" : ""}${x.estado === "pendiente" ? "" : comparaFotos(x)}</td><td>${esc(toLabel(x.to))}</td><td>${tarBadge(x)}${x.estado === "pendiente" ? "" : `<br><small>${esc(x.by)} · ${dt(x.byTs)}${x.nota ? "<br>" + esc(x.nota) : ""}</small>`}
   ${x.estado === "pendiente" ? (boss ? `<br><button type="button" class="ghost" data-a="tdel" data-id="${x.id}" style="margin-top:8px">Borrar</button>` : "") : boss || x.byId === u.id ? `<br><button type="button" class="ghost" data-a="tre" data-id="${x.id}" style="margin-top:8px">${x.byId === u.id ? "Deshacer" : "Reasignar"}</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
 }
 // Cuánto tiempo lleva desde una fecha: "2 años y 9 meses".
@@ -405,14 +428,14 @@ function permCard(p, act) {
   ${p.estado !== "pendiente" ? `<p style="margin:8px 0 0"><small>${l} por ${esc(p.respBy)} el ${dt(p.respTs)}${p.resp ? " · Comentario: " + esc(p.resp) : ""}</small></p>` : ""}
   ${act ? `<label style="margin-top:12px">Comentario para ${esc(p.name.split(" ")[0])} (opcional)<input id="pc-${p.id}"></label><div class="btns"><button type="button" class="ok" data-a="papr" data-id="${p.id}">Aprobar</button><button type="button" class="ghost" data-a="prech" data-id="${p.id}">Rechazar</button></div>` : ""}</div>`;
 }
-const repCard = (r) => r.empresa || r.lugar ? `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.empresa || "Personal externo")} <span class="tag">Trabajo externo</span> <small>${dt(r.ts)}</small>${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}<p><b>Trabajo realizado:</b> ${esc(r.extra)}</p>${r.obs ? `<p><b>Queda pendiente:</b> ${esc(r.obs)}</p>` : ""}${thumbs(r.photos)}</div>` : `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.area)} <small>${dt(r.ts)}</small><div class="chk">${r.tasks.map(([t, d]) => `<label>${d ? "✔" : "✗"} ${esc(t)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}${thumbs(r.photos)}</div>`;
+const repCard = (r) => r.empresa || r.lugar ? `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.empresa || "Personal externo")} <span class="tag">Trabajo externo</span> <small>${dt(r.ts)}</small>${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}<p><b>Trabajo realizado:</b> ${esc(r.extra)}</p>${r.obs ? `<p><b>Queda pendiente:</b> ${esc(r.obs)}</p>` : ""}${comparaFotos(r)}</div>` : `<div class="card"><b>${esc(r.name)}</b> · ${esc(r.area)} <small>${dt(r.ts)}</small><div class="chk">${r.tasks.map(([t, d]) => `<label>${d ? "✔" : "✗"} ${esc(t)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}${comparaFotos(r)}</div>`;
 
 // Reporte en una línea: se abre al tocarlo.
 function repFila(r) {
   const ext = r.empresa || r.lugar, ok = r.tasks.filter((x) => x[1]).length, n = r.tasks.length;
-  const extra = [r.obs ? (ext ? "queda pendiente" : "con observación") : "", r.photos && r.photos.length ? pl(r.photos.length, "foto", "fotos") : ""].filter(Boolean).join(" · ");
+  const extra = [r.obs ? (ext ? "queda pendiente" : "con observación") : "", nFotos(r) ? pl(nFotos(r), "foto", "fotos") : ""].filter(Boolean).join(" · ");
   return `<details class="card fila"><summary>${ava(r.userId)}<span><b>${esc(r.name)}</b><small>${esc(ext ? r.empresa || "Personal externo" : r.area)} · ${hm(r.ts)}${extra ? " · " + extra : ""}</small></span>${ext ? '<span class="badge">Externo</span>' : n ? `<span class="badge ${ok < n ? "y" : "g"}">${ok} de ${n}</span>` : ""}</summary>
-  ${ext ? `${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}<p><b>Trabajo realizado:</b> ${esc(r.extra)}</p>${r.obs ? `<p><b>Queda pendiente:</b> ${esc(r.obs)}</p>` : ""}` : `<div class="chk">${r.tasks.map(([x, d]) => `<label>${d ? "✔" : "✗"} ${esc(x)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}`}${thumbs(r.photos)}</details>`;
+  ${ext ? `${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}<p><b>Trabajo realizado:</b> ${esc(r.extra)}</p>${r.obs ? `<p><b>Queda pendiente:</b> ${esc(r.obs)}</p>` : ""}` : `<div class="chk">${r.tasks.map(([x, d]) => `<label>${d ? "✔" : "✗"} ${esc(x)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}`}${comparaFotos(r)}</details>`;
 }
 const tile = (k, l, d, n, at) => `<button type="button" class="${n ? "hot" : ""}" ${at || `data-a="tab" data-t="${k}"`}><span>${ico(k)}${n ? `<span class="cnt">${n}</span>` : ""}</span><b>${EN_INICIO[k] || l}</b><small>${d}</small></button>`;
 const letraBtn = () => `<button type="button" class="ghost" data-a="big" style="width:100%;margin:12px 0">${big ? "Letra normal" : "Letra grande"}</button>`;
@@ -617,8 +640,9 @@ const AYUDA = [
   ["llav", "¿Qué hacer si falta una llave?", ["En Registrar salida de una llave, toque Extravío y elija la llave.", "Describa lo ocurrido y toque Registrar extravío. La jefatura lo ve en Alertas.", "Si aparece o se repone, toque Encontrada o repuesta."]],
   ["llav", "¿Cómo registrar el inventario de llaves?", ["Vaya a Agregar llaves al inventario e indique la torre o el espacio.", "Elija Detallar cada llave para controlarlas una por una, o Solo el total para contar las de una torre.", "Toque Agregar al inventario. La revisión aparece en el próximo cambio de turno."], "jefe"],
   ["rec", "¿Cómo registrar un recado?", ["Indique el destinatario y el mensaje.", "Toque Guardar recado.", "Una vez comunicado a la persona, toque Entregado."]],
-  ["rep", "¿Cómo enviar el reporte del día?", ["Marque las tareas que realizó.", "Si quedó algo pendiente o faltan materiales, indíquelo en Observaciones.", "Agregue fotos si lo desea y toque Enviar a la jefatura."]],
-  ["trab", "¿Cómo reportar el trabajo realizado?", ["Indique el lugar y el trabajo realizado.", "Si quedó algo pendiente, indíquelo.", "Agregue fotos si lo desea y toque Enviar a la jefatura."]],
+  ["rep", "¿Cómo enviar el reporte del día?", ["Marque las tareas que realizó.", "Si quedó algo pendiente o faltan materiales, indíquelo en Observaciones.", "Si lo desea, agregue fotos de antes y después.", "Toque Enviar a la jefatura."]],
+  ["trab", "¿Cómo reportar el trabajo realizado?", ["Indique el lugar y el trabajo realizado.", "Si quedó algo pendiente, indíquelo.", "Si lo desea, agregue fotos de antes y después.", "Toque Enviar a la jefatura."]],
+  ...["rep", "trab"].map((k) => [k, "¿Cómo mostrar el antes y el después de un trabajo?", ["Antes de comenzar, toque Tomar foto en Antes. Se guarda de inmediato y puede cerrar la aplicación.", "Al terminar, tome la foto en Después.", "Toque Enviar a la jefatura. Las dos fotos se muestran juntas."]]),
   ["hist", "¿Cómo confirmar que el reporte se envió?", ["Abra Mis envíos. Si aparece en la lista, está disponible para la jefatura."]],
   ["perm", "¿Cómo solicitar un permiso?", ["Elija el tipo de permiso y la fecha.", "Indique el motivo, sin diagnósticos ni detalles de salud.", "Toque Enviar solicitud a la jefatura.", "La respuesta se recibe en Avisos y mensajes."], "equipo"],
   ["perm", "¿Cómo responder una solicitud de permiso?", ["Lea la solicitud y, si corresponde, agregue un comentario.", "Toque Aprobar o Rechazar. La persona recibe un mensaje con la respuesta."], "jefe"],
@@ -628,15 +652,15 @@ const AYUDA = [
   ["al", "¿Cómo resolver una alerta?", ["Comience por las graves, que aparecen primero.", "Resuelva la causa: marque la salida del vehículo, entregue el paquete o cierre la novedad.", "La alerta se retira automáticamente. La de patente repetida se mantiene varios días, para revisión de la jefatura."], "equipo"],
   ["al", "¿Qué significan las alertas?", ["Informan de asuntos que superaron un límite o siguen pendientes: paquetes sin retirar, vehículos que excedieron el tiempo máximo o novedades abiertas.", "Se retiran automáticamente cuando conserjería resuelve el asunto. La de patente repetida se mantiene varios días."], "jefe"],
   ["inf", "¿Cómo enviar el informe del día?", ["Elija el día.", "Toque Copiar informe y péguelo en un correo o en WhatsApp."]],
-  ["per", "¿Dónde revisar el trabajo de cada persona?", ["Abra Reportes del personal.", "Toque un nombre para ver sus tareas, observaciones y fotos."]],
+  ["per", "¿Dónde revisar el trabajo de cada persona?", ["Abra Reportes del personal.", "Toque un nombre para ver sus tareas, observaciones y fotos.", "Toque una foto para ampliarla."]],
   ["rondas", "¿Cómo interpretar el gráfico de vehículos?", ["Cada barra representa un día o un horario.", "Toque una barra para ver el número exacto."]],
   ["usr", "¿Cómo cambiar la clave de una persona?", ["Busque a la persona y abra Cambiar clave.", "Ingrese una nueva, de 8 caracteres o más, y toque Guardar.", "Entregue la clave en persona."]],
   ["usr", "¿Cómo retirar el acceso de una persona?", ["Busque a la persona y toque Quitar acceso el mismo día en que deja de trabajar.", "La persona ya no podrá ingresar. Sus registros se mantienen con su nombre, como respaldo.", "Si se reincorpora, búsquela en Personal sin acceso y toque Devolver acceso."]],
   ["usr", "¿Cómo agregar personal externo?", ["Si asiste con frecuencia, vaya a Agregar usuario y elija el cargo Personal externo.", "Indique la empresa y la fecha de término del acceso. Después de esa fecha, la persona ya no puede ingresar.", "Solo podrá reportar su trabajo. Si asiste una sola vez, no necesita usuario: conserjería registra su ingreso."]],
   ["usr", "¿Cómo agregar un usuario?", ["Vaya a Agregar usuario y complete los datos.", "Verifique el cargo: define la información que podrá ver.", "Toque Crear usuario."]],
   ["perfil", "¿Cómo agregar la foto o el cumpleaños?", ["Toque su nombre, arriba, para abrir Mi perfil.", "En Mi foto, elija una imagen o tome una fotografía. Se guarda automáticamente.", "Elija el día y el mes, y toque Guardar cumpleaños. Ambos datos son voluntarios y se pueden quitar."], "ficha"],
-  ["tar", "¿Cómo responder una tarea?", ["Al completar la tarea, toque Marcar realizada.", "Si no fue posible, toque No se pudo realizar e indique el motivo. La jefatura puede verlo.", "Para corregir una respuesta, búsquela en Tareas respondidas y toque Deshacer."], "equipo"],
-  ["tar", "¿Cómo asignar una tarea?", ["Elija el responsable y describa la tarea.", "Si tiene plazo, indique la fecha. Al vencer, aparece como Atrasada.", "Toque Asignar tarea. El estado, el responsable y la hora se muestran en la lista."], "jefe"],
+  ["tar", "¿Cómo responder una tarea?", ["Si la tarea requiere una foto, agréguela en Después. En Antes puede mostrar cómo estaba el lugar.", "Al completar la tarea, toque Marcar realizada.", "Si no fue posible, toque No se pudo realizar e indique el motivo. La jefatura puede verlo.", "Para corregir una respuesta, búsquela en Tareas respondidas y toque Deshacer."], "equipo"],
+  ["tar", "¿Cómo asignar una tarea?", ["Elija el responsable y describa la tarea.", "Si tiene plazo, indique la fecha. Al vencer, aparece como Atrasada.", "Para comprobar el trabajo, marque Solicitar una foto del resultado.", "Toque Asignar tarea. El estado, el responsable y la hora se muestran en la lista."], "jefe"],
   ["fun", "¿Cómo agregar o quitar una función?", ["Busque la función en la lista.", "Toque Agregar o Quitar. El cambio se aplica a todo el condominio.", "Al quitarla, los registros se conservan y vuelven a mostrarse si se agrega de nuevo."]],
   ["reg", "¿Cómo cambiar los límites y las tareas?", ["Ajuste los días de paquetes, las horas de visita, las patentes de residentes o las tareas de cada área.", "Toque Guardar reglas."]],
   ["", "¿Cómo corregir un registro?", ["Los registros guardados no se modifican, para mantener su confiabilidad.", "Ingrese un nuevo registro con el dato correcto e indique qué corrige."], "equipo"],
@@ -691,7 +715,7 @@ function turnoTexto(R, u) {
   sec("ENCARGOS RECIBIDOS", R.encs.filter((x) => R.en(x.in)), (x) => `${hm(x.in)} ${encNom(x)}, ${x.loc}`);
   sec("ENCARGOS ENTREGADOS", R.encs.filter((x) => R.en(x.out)), (x) => `${hm(x.out)} ${encNom(x)}`);
   sec("NOVEDADES", R.news, (x) => `${hm(x.ts)} ${x.type}${x.depto ? " (depto. " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`);
-  sec("TAREAS RESPONDIDAS", R.tarYa, (x) => `${hm(x.byTs)} ${x.que}: ${x.estado === "hecha" ? "realizada" : "no realizada"}${x.nota ? " (" + x.nota + ")" : ""}`);
+  sec("TAREAS RESPONDIDAS", R.tarYa, (x) => `${hm(x.byTs)} ${x.que}: ${x.estado === "hecha" ? "realizada" : "no realizada"}${x.nota ? " (" + x.nota + ")" : ""}${nFotos(x) ? ". Fotos: " + nFotos(x) : ""}`);
   sec("RECADOS", R.rec, (x) => `${x.para}: ${x.desc}${x.done ? " (entregado)" : ""}`);
   L.push("", "QUEDA PARA EL SIGUIENTE TURNO", ...[
     ["est", `- Vehículos de visita estacionados: ${R.dentro.length}${R.dentro.length ? " (" + R.dentro.map((v) => v.spot + " " + v.plate).join(", ") + ")" : ""}`],
@@ -942,6 +966,7 @@ tar() {
   ${boss ? `<label>Responsable<select id="ta-para" name="para"><option value="conserjeria">Conserjes y guardias</option><option value="personal">Personal de áreas</option>${op}<option value="${u.id}">Para mí</option></select></label>` : ""}
   <label>Descripción de la tarea<textarea id="ta-que" name="que" required maxlength="400"></textarea></label>
   <label>Plazo (opcional)<input type="date" id="ta-vence" name="vence" min="${ymd(now())}"></label>
+  ${boss ? '<div class="chk"><label><input type="checkbox" id="ta-foto" name="foto"> Solicitar una foto del resultado</label></div><br>' : ""}
   <button class="pk">${boss ? "Asignar tarea" : "Guardar tarea"}</button><p class="mut" style="margin:12px 0 0">${boss ? "Si es para un equipo, basta con que una persona la haga." : "La jefatura también la puede ver."}</p></form>`;
   const mi = mias.length || !boss ? `<h2>Mis tareas pendientes (${mias.length})</h2>${mias.map(tarCard).join("") || '<p class="mut">No tiene tareas pendientes.</p>'}` : "";
   return `${mi}${form}${boss ? `<h2>Pendientes de todos (${pen.length})</h2>${pen.length ? tarTabla(pen) : '<p class="mut">No hay tareas pendientes.</p>'}` : ""}
@@ -963,7 +988,7 @@ rep() {
   <form id="f-rep" class="card"><b>Tareas realizadas</b><div class="chk">${tasks.map((t, i) => `<label><input type="checkbox" id="rt-${i}" name="t${i}"> ${esc(t)}</label>`).join("") || '<p class="mut">El administrador aún no ha cargado tareas para su área.</p>'}</div><br>
   <label>Otras tareas<input id="r-extra" name="extra" placeholder="Otra tarea realizada"></label>
   <label>Observaciones para la jefatura<textarea id="r-obs" name="obs" placeholder="Pendientes, materiales requeridos y observaciones"></textarea></label>
-  ${photoField("r-foto")}
+  ${antesDespues("r-antes", "r-foto")}
   <button class="pk" style="width:100%">Enviar a la jefatura</button></form>`;
 },
 trab() {
@@ -973,7 +998,7 @@ trab() {
   <label>Lugar de trabajo<input id="t-lugar" name="lugar" required placeholder="Ej.: ascensor torre B"></label>
   <label>Trabajo realizado<textarea id="t-hecho" name="hecho" required placeholder="Ej.: cambié la bomba 2 y probé la presión"></textarea></label>
   <label>Pendientes<textarea id="t-pend" name="pend" placeholder="Ej.: falta un repuesto, vuelvo el martes"></textarea></label>
-  ${photoField("t-foto")}
+  ${antesDespues("t-antes", "t-foto")}
   <button class="pk" style="width:100%">Enviar a la jefatura</button></form>`;
 },
 hist() { const l = S.reports.filter((r) => r.userId === cur).sort((a, b) => b.ts - a.ts); return `<h2>Mis reportes enviados</h2>${l.map(repCard).join("") || '<p class="mut">Aún no ha enviado reportes.</p>'}`; },
@@ -1025,7 +1050,7 @@ function infText(d) {
   if (activa("enc")) { L.push("", "ENCARGOS"); I.encs.forEach((x) => { if (ese(x.in)) L.push(`- ${hm(x.in)} recibido: ${encNom(x)}, ${x.loc}`); if (ese(x.out)) L.push(`- ${hm(x.out)} entregado: ${encNom(x)}`); }); }
   if (activa("llav")) { L.push("", "LLAVES"); I.lmov.forEach((m) => { if (ese(m.ts)) L.push(`- ${hm(m.ts)} ${m.ext ? "extravío" : "préstamo"}: ${llMovNom(m)}${m.dep ? ", " + llDep(m.dep) : ""}`); if (ese(m.end) && !m.perd) L.push(`- ${hm(m.end)} ${m.ext ? "encontrada o repuesta" : "devolución"}: ${llMovNom(m)}`); }); }
   if (I.revs.length) { L.push("", "REVISIONES DEL CAMBIO DE TURNO"); I.revs.forEach((x) => L.push(`- ${hm(x.ts)} ${revTxt(x)}`)); }
-  if (activa("per")) { L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(r.empresa || r.lugar ? `- ${r.name} (${r.empresa || "externo"}), trabajo externo${r.lugar ? " en " + r.lugar : ""}: ${r.extra}${r.obs ? ". Pendiente: " + r.obs : ""}` : `- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`)); }
+  if (activa("per")) { L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(r.empresa || r.lugar ? `- ${r.name} (${r.empresa || "externo"}), trabajo externo${r.lugar ? " en " + r.lugar : ""}: ${r.extra}${r.obs ? ". Pendiente: " + r.obs : ""}${nFotos(r) ? ". Fotos: " + nFotos(r) : ""}` : `- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}${nFotos(r) ? ". Fotos: " + nFotos(r) : ""}`)); }
   if (activa("est")) { L.push("", "REGISTROS DE ESTACIONAMIENTOS DE VISITA"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${pl(r.found.length, "vehículo", "vehículos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`); }); }
   if (activa("perm")) { L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`)); }
   L.push("", "ALERTAS ACTIVAS"); alerts().forEach((a) => L.push(`- [${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`));
@@ -1066,7 +1091,7 @@ function poneBorr() {
   document.querySelectorAll("#main [data-ph]").forEach((i) => verPend(i.dataset.ph));
   llSync(); document.querySelectorAll("#main [data-rt]").forEach(revTotal);
 }
-function limpia(f) { f.reset(); f.querySelectorAll("[data-ph]").forEach((i) => { pend[i.dataset.ph] = []; }); }
+function limpia(f) { f.reset(); f.querySelectorAll("[data-ph]").forEach((i) => { pend[i.dataset.ph] = []; }); guardaAntes(); }
 function render() {
   const u = me();
   if (!u) { $("#login").style.display = ""; $("#app").style.display = "none"; $("#inst-login").innerHTML = instHTML(); return; }
@@ -1091,6 +1116,7 @@ async function act(fn, msg) {
     if (hecho) toast("Se guardó, pero no se pudo actualizar la pantalla. " + (sinRed(e) || lenta(e) ? "Revise su conexión a internet." : e.message || e), 6);
     else if (lenta(e)) toast(fn ? `La conexión está muy lenta y no fue posible confirmar el guardado.${aqui} Intente de nuevo: el registro no se duplicará.` : "La conexión está muy lenta. Intente de nuevo.", 8);
     else if (sinRed(e)) toast(fn ? "Sin conexión a internet: no se guardó." + (aqui || " Intente de nuevo.") : "Sin conexión a internet. Intente de nuevo.", 6);
+    else if (e.code === "PGRST204") toast("Para usar esta función, ejecute la actualización 10 en Supabase.", 6);
     else toast((fn ? "No se pudo guardar: " : "No se pudo actualizar: ") + (e.message || e), 6);
   }
   finally { busy = false; document.body.classList.remove("busy"); if (hecho || !fn) render(); }
@@ -1107,7 +1133,13 @@ async function fn(body) {
 }
 const fd = (f) => Object.fromEntries(new FormData(f));
 const reglas = (c) => q(sb.from("config").update({ reglas: { ...S.rules, ...c } }).eq("id", 1));
-const respTarea = (id, estado, nota) => q(sb.from("tareas").update(estado === "pendiente" ? { estado, nota: null, hecha_por: null, hecha_ts: null } : { estado, nota: nota || null, hecha_por: cur, hecha_ts: iso(now()) }).eq("id", id));
+const respTarea = (id, estado, nota, fotos) => q(sb.from("tareas").update(estado === "pendiente" ? { estado, nota: null, hecha_por: null, hecha_ts: null, ...fotos } : { estado, nota: nota || null, hecha_por: cur, hecha_ts: iso(now()), ...fotos }).eq("id", id));
+// Solo nombra las columnas de fotos si hay fotos: así las tareas siguen funcionando sin la actualización 10.
+const conFotos = (fotos, antes) => ({ ...(fotos.length ? { fotos } : {}), ...(antes.length ? { fotos_antes: antes } : {}) });
+async function respFotos(id, estado, nota) {
+  const a = "ka-" + id, d = "kd-" + id; await respTarea(id, estado, nota, conFotos(await upload(d), await upload(a)));
+  delete pend[a]; delete pend[d]; guardaAntes();
+}
 const guardaFicha = (id, c) => q(sb.from("fichas").upsert({ usuario: id, ...c }));
 // La foto se borra de verdad, no solo de la pantalla.
 const borraFoto = (id) => (ficha(id).foto ? q(sb.storage.from("fotos").remove([ficha(id).foto])) : null);
@@ -1147,7 +1179,7 @@ async function onSubmit(e) {
     try {
       const { data, error } = await sb.auth.signInWithPassword({ email, password: x.pass });
       if (error) { errLogin(porQue(error)); return; }
-      cur = data.user.id; cargaRonda();
+      cur = data.user.id; cargaRonda(); cargaAntes();
       try { await load(); f.reset(); $("#l-pass").type = "password"; tab = null; render(); }
       catch (err) { errLogin(porQue(err)); await sb.auth.signOut(); cur = null; S = null; }
     } catch (err) { errLogin(porQue(err)); }
@@ -1158,7 +1190,7 @@ async function onSubmit(e) {
   const x = fd(f);
   if (f.classList.contains("rolf")) return act(() => q(sb.from("perfiles").update({ rol: x.role, area: x.role === "personal" ? (x.area || Object.keys(S.areas)[0] || null) : null, empresa: x.role === "externo" ? (x.empresa || "").trim() || null : null, vence: x.role === "externo" ? x.vence || null : null }).eq("id", f.dataset.id)), "Cargo actualizado");
   if (f.classList.contains("ingf")) return act(() => q(sb.from("perfiles").update({ ingreso: x.ingreso || null }).eq("id", f.dataset.id)), "Fecha de ingreso guardada");
-  if (f.classList.contains("tnof")) return act(() => respTarea(f.dataset.id, "no", x.nota.trim()), "Respuesta enviada a la jefatura");
+  if (f.classList.contains("tnof")) return act(() => respFotos(f.dataset.id, "no", x.nota.trim()), "Respuesta enviada a la jefatura");
   if (f.classList.contains("cumf")) {
     if (!x.d !== !x.m || (x.m && +x.d > new Date(2024, +x.m, 0).getDate())) { toast("Revise el día y el mes"); return; }
     return act(() => guardaFicha(f.dataset.id, { cumple: x.d ? x.m + "-" + x.d : null }), x.d ? "Cumpleaños guardado" : "Cumpleaños quitado");
@@ -1223,11 +1255,11 @@ async function onSubmit(e) {
     case "f-paq": return act(() => nuevo("encomiendas", { depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs }), "Encomienda registrada");
     case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await nuevo("novedades", { tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos }); }, "Novedad guardada");
     case "f-rec": return act(() => nuevo("recados", { para: x.para, descripcion: x.desc }), "Recado guardado");
-    case "f-rep": { const t = S.areas[u.area] || []; return act(async () => { const fotos = await upload("r-foto"); await nuevo("reportes", { area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, fotos }); tab = "hist"; }, "Reporte enviado a la jefatura"); }
+    case "f-rep": { const t = S.areas[u.area] || []; return act(async () => { const fotos = await upload("r-foto"), antes = await upload("r-antes"); await nuevo("reportes", { area: u.area, tareas: t.map((s, i) => [s, x["t" + i] ? 1 : 0]), extra: x.extra, obs: x.obs, ...conFotos(fotos, antes) }); tab = "hist"; }, "Reporte enviado a la jefatura"); }
     case "f-av": { const boss = isBoss(u); return act(() => nuevo("avisos", { para: boss ? x.to : "jefatura", titulo: boss ? x.title : "Mensaje de " + u.name, cuerpo: x.body, importante: !!x.important }), "Mensaje enviado"); }
-    case "f-tar": { const que = x.que.trim(); if (!que) { toast("Describa la tarea"); return; } return act(() => nuevo("tareas", { para: isBoss(u) ? x.para : cur, que, vence: x.vence || null }), isBoss(u) && x.para !== cur ? "Tarea asignada" : "Tarea guardada"); }
+    case "f-tar": { const que = x.que.trim(); if (!que) { toast("Describa la tarea"); return; } return act(() => nuevo("tareas", { para: isBoss(u) ? x.para : cur, que, vence: x.vence || null, ...(x.foto ? { pide_foto: true } : {}) }), isBoss(u) && x.para !== cur ? "Tarea asignada" : "Tarea guardada"); }
     case "f-perm": return act(() => nuevo("permisos", { tipo: x.tipo, desde: x.desde, hasta: x.hasta || null, hora: x.hora, motivo: x.motivo }), "Solicitud enviada. Recibirá un aviso con la respuesta de la jefatura.");
-    case "f-trab": { return act(async () => { const fotos = await upload("t-foto"); await nuevo("reportes", { area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, fotos }); await nuevo("avisos", { para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nPendiente: " + x.pend : ""}${fotos.length ? `\nAdjuntó ${pl(fotos.length, "foto", "fotos")}; están en Reportes del personal.` : ""}` }); tab = "hist"; }, "Trabajo enviado a la jefatura"); }
+    case "f-trab": { return act(async () => { const fotos = await upload("t-foto"), antes = await upload("t-antes"), n = fotos.length + antes.length; await nuevo("reportes", { area: "Trabajo externo", extra: x.hecho, obs: x.pend, lugar: x.lugar, empresa: u.empresa || null, ...conFotos(fotos, antes) }); await nuevo("avisos", { para: "jefatura", titulo: `Trabajo externo: ${u.empresa || u.name}`, cuerpo: `${u.name}${u.empresa ? " (" + u.empresa + ")" : ""} trabajó en ${x.lugar}.\nHizo: ${x.hecho}${x.pend ? "\nPendiente: " + x.pend : ""}${n ? `\nAdjuntó ${pl(n, "foto", "fotos")}; están en Reportes del personal.` : ""}` }); tab = "hist"; }, "Trabajo enviado a la jefatura"); }
     case "f-usr": return act(() => fn({ accion: "crear", nombre: x.name, usuario: x.user, clave: x.pass, rol: x.role, area: x.area, empresa: x.empresa, vence: x.vence }), "Usuario creado");
     case "f-reg": {
       const num = (k) => Math.max(1, parseInt(x[k]) || 1), areas = {};
@@ -1308,8 +1340,14 @@ async function onClick(e) {
       if (!on && !confirm(`¿Quitar ${n}? Dejará de mostrarse para todo el condominio. Los registros se conservan.`)) return;
       return act(() => reglas({ mod: { ...S.rules.mod, [k]: on } }), on ? `${n}: agregada` : `${n}: quitada`);
     }
-    case "tok": return act(() => respTarea(id, "hecha"), "Tarea marcada como realizada");
-    case "tre": return act(() => respTarea(id, "pendiente"), "La tarea volvió a pendiente");
+    case "tok": {
+      const x = S.tareas.find((t) => t.id === id);
+      if (x && x.pide && !(pend["kd-" + id] || []).length) { toast("Esta tarea requiere una foto. Agréguela en Después.", 6); const c = $("#kd-" + id); c.closest("details").open = true; c.closest(".phf").scrollIntoView({ block: "center" }); return; }
+      return act(() => respFotos(id, "hecha"), "Tarea marcada como realizada");
+    }
+    case "tre": { const x = S.tareas.find((t) => t.id === id); return act(() => respTarea(id, "pendiente", null, { ...(x && x.photos.length ? { fotos: [] } : {}), ...(x && x.antes.length ? { fotos_antes: [] } : {}) }), "La tarea volvió a pendiente"); }
+    case "ver": verFoto(b.querySelector("img")); return;
+    case "phq": { const k = b.dataset.k; pend[k] = []; if (esAntes(k)) guardaAntes(); verPend(k); return; }
     case "tdel": if (!confirm("¿Borrar esta tarea? Dejará de mostrarse a la persona responsable.")) return; return act(() => q(sb.from("tareas").delete().eq("id", id)), "Tarea borrada");
     case "rvtodo": b.closest("form").querySelectorAll(".rev input").forEach((i) => { if (i.type === "checkbox") i.checked = true; else { i.value = llHay(llav(i.dataset.rt)); revTotal(i); } }); return;
     case "rvall": { const g = b.closest(".rev"), c = [...g.querySelectorAll("input[type=checkbox]")], on = !c.every((i) => i.checked); c.forEach((i) => { i.checked = on; }); return; }
@@ -1394,14 +1432,20 @@ async function onChange(e) {
   }
   const k = t.dataset.ph; if (!k || !t.files) return;
   pend[k] = pend[k] || [];
-  for (const f of t.files) { const s = await compress(f); if (s) pend[k].push(s); }
-  t.value = ""; verPend(k);
+  let mala = false;
+  for (const f of t.files) { const s = await compress(f); if (s) pend[k].push({ ...s, ts: now() }); else mala = true; }
+  t.value = ""; verPend(k); fillPhotos();
+  if (mala) { toast("No fue posible abrir la foto. Intente con otra."); return; }
+  if (esAntes(k)) {
+    try { await upload(k); guardaAntes(); toast("Foto de antes guardada"); }
+    catch (e) { toast("Sin conexión: la foto de antes se subirá al enviar. No cierre la aplicación.", 6); }
+  }
 }
 
 // ---------- Arranque ----------
 async function start() {
   try { big = !!localStorage.getItem("bitacora-big"); } catch (e) {}
-  if (CFG.condominio) $("#condo").textContent = `Bitácora digital de conserjería · ${CFG.condominio}`;
+  if (CFG.condominio) $("#condo").textContent = `Bitácora digital del condominio · ${CFG.condominio}`;
   document.addEventListener("submit", onSubmit); document.addEventListener("click", onClick);
   document.addEventListener("input", onInput); document.addEventListener("change", onChange); document.addEventListener("focusin", onFocus);
   document.addEventListener("focusin", (e) => { if (e.target.dataset && e.target.dataset.a === "gb") verBarra(e.target); });
@@ -1416,7 +1460,7 @@ async function start() {
   if (!sb) { $("#lf").innerHTML = '<p><b>Falta configurar la aplicación.</b> Abra el archivo config.js y pegue la URL y la llave de su proyecto de Supabase.</p>'; render(); return; }
   const { data } = await sb.auth.getSession();
   if (data.session) {
-    cur = data.session.user.id; cargaRonda();
+    cur = data.session.user.id; cargaRonda(); cargaAntes();
     try { await load(); } catch (e) { errLogin(porQue(e)); cur = null; S = null; }
   }
   render();

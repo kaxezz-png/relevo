@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Relevo · Bitácora de conserjería</title>
-<meta name="description" content="Bitácora digital para la conserjería y el personal del condominio.">
+<title>Relevo · Bitácora del condominio</title>
+<meta name="description" content="Bitácora digital para el personal del condominio: conserjería, aseo, jardinería y externos.">
 <meta name="theme-color" content="#06222e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -76,6 +76,10 @@ main{max-width:1000px;margin:auto;padding:4px max(5vw,16px) 60px}
 .warn.y{background:var(--yl);color:var(--card)}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px}
+.phf{margin-bottom:16px}.phf>b{display:block;font-size:14px;margin-bottom:6px}.bfile{position:relative;flex:1 1 130px;display:flex;align-items:center;justify-content:center;min-height:46px;padding:10px 12px;margin:0;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px;text-align:center;cursor:pointer}.bfile input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;opacity:0;cursor:pointer}.bfile:focus-within{outline:3px solid var(--pkt);outline-offset:2px}
+.thumbs>.ghost{align-self:center;min-height:44px;padding:8px 12px;font-size:14px}.th{padding:0;min-height:0;background:none;line-height:0;border-radius:8px}
+.ad{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;max-width:460px}.ad small{font-weight:600}.ad .thumbs{margin-top:4px}.ad .th{width:100%;padding:0;min-height:0}.ad .thumbs img{width:100%;height:auto;aspect-ratio:4/3}
+.visor{border:0;padding:0;background:none;max-width:min(96vw,1000px);max-height:96vh;text-align:center}.visor::backdrop{background:rgba(0,0,0,.82)}.visor img{display:block;max-width:100%;max-height:82vh;margin:0 auto 12px;border-radius:10px}.visor button{background:#fff;color:#06222e}
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
 .big div{background:var(--card);border-radius:14px;padding:14px}
 .big b{display:block;font:700 34px/1 "Space Grotesk",sans-serif}
@@ -237,7 +241,7 @@ html[data-big] .gdet,html[data-big] .card h3{font-size:20px}html[data-big] .gx,h
   </div>
   <div>
     <h1>Relevo</h1>
-    <p class="mut" id="condo">Bitácora digital de conserjería</p>
+    <p class="mut" id="condo">Bitácora digital del condominio</p>
     <form id="lf" class="card">
       <label>Usuario<input id="l-user" name="user" autocomplete="username" autocapitalize="none" required></label>
       <label>Clave<input id="l-pass" name="pass" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label>

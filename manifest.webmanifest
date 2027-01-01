@@ -1,7 +1,7 @@
 {
-  "name": "Relevo · Bitácora de conserjería",
+  "name": "Relevo · Bitácora del condominio",
   "short_name": "Relevo",
-  "description": "Bitácora digital para la conserjería y el personal del condominio.",
+  "description": "Bitácora digital para el personal del condominio: conserjería, aseo, jardinería y externos.",
   "lang": "es-CL",
   "start_url": "./",
   "scope": "./",
