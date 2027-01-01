@@ -22,11 +22,11 @@ const fdate = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { weekday: 
 
 const ROLES = { admin: "Administrador", jefatura: "Jefatura", conserje: "Conserje", guardia: "Guardia", personal: "Personal de áreas", externo: "Personal externo" };
 const TABS = {
-  guardia: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["tar", "Tareas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
+  guardia: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["tar", "Tareas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["enc", "Encargos"], ["llav", "Llaves"], ["rec", "Recados"], ["perm", "Permisos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
   personal: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["rep", "Mi reporte"], ["tar", "Tareas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
   externo: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["trab", "Reportar trabajo"], ["tar", "Tareas"], ["hist", "Mis envíos"], ["ayuda", "Ayuda"]],
-  jefatura: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["tar", "Tareas"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
-  admin: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["usr", "Usuarios"], ["reg", "Reglas"], ["fun", "Funciones"], ["tar", "Tareas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["eq", "Equipo"], ["ayuda", "Ayuda"]]
+  jefatura: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["tar", "Tareas"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"], ["llav", "Llaves"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
+  admin: [["inicio", "Inicio"], ["perfil", "Mi perfil"], ["usr", "Usuarios"], ["reg", "Reglas"], ["fun", "Funciones"], ["tar", "Tareas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["vis", "Visitas y externos"], ["paq", "Encomiendas"], ["enc", "Encargos"], ["llav", "Llaves"], ["nov", "Novedades"], ["rec", "Recados"], ["eq", "Equipo"], ["ayuda", "Ayuda"]]
 };
 TABS.conserje = TABS.guardia;
 // Funciones que el administrador agrega o quita en cada condominio: [clave, nombre, para qué sirve, pantallas].
@@ -35,6 +35,8 @@ const MODS = [
   ["est", "Vehículos de visita", "Patentes, estacionamientos, registros y gráfico de vehículos.", ["est", "rondas"]],
   ["vis", "Visitas y externos", "Registro de ingresos: quién, a qué hora y con qué motivo.", ["vis"]],
   ["paq", "Encomiendas", "Paquetes recibidos en conserjería o bodega.", ["paq"]],
+  ["enc", "Encargos (cargo fijo)", "Objetos que una persona deja en conserjería para que otra los retire.", ["enc"]],
+  ["llav", "Llaves", "Inventario por torre o espacio, préstamos y revisión en cada cambio de turno.", ["llav"]],
   ["rec", "Recados", "Mensajes para residentes o proveedores.", ["rec"]],
   ["perm", "Permisos", "Solicitudes del personal y respuesta de la jefatura.", ["perm"]],
   ["tar", "Tareas", "Tareas asignadas a una persona o a un equipo, con su estado.", ["tar"]],
@@ -43,9 +45,11 @@ const MODS = [
   ["cumple", "Cumpleaños", "Muestra en Inicio los cumpleaños del día.", []]
 ];
 const MODDE = Object.fromEntries(MODS.flatMap(([k, , , l]) => l.map((t) => [t, k])));
+// Plazos propios de una función: [regla, texto, valor inicial].
+const PLAZO = { llav: ["llavDays", "Avisar si un préstamo supera (días)", 1], enc: ["encDays", "Avisar si no se retira en (días)", 2] };
 const RUTS = { opcional: "Opcional", si: "Obligatorio", no: "No se pide" };
 // Si no se ha elegido nada, están todas menos estas.
-const APAGADAS = ["vis", "foto", "cumple", "tar"];
+const APAGADAS = ["vis", "foto", "cumple", "tar", "llav", "enc"];
 const activa = (k, r = S.rules) => { const m = r.mod || {}; return k in m ? !!m[k] : !APAGADAS.includes(k); };
 const conFichas = (r) => activa("foto", r) || activa("cumple", r);
 const tabsDe = (u) => TABS[u.role].filter(([k]) => (k === "eq" ? conFichas() : !MODDE[k] || activa(MODDE[k])));
@@ -57,10 +61,10 @@ const ICO = { inicio: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", turno: "M12 3a9 9 0 1 0 0
   est: "M4 17v-5l2-6h12l2 6v5zM4 12h16M7 17v2M17 17v2", ronda: "M3 7h18v10H3zM7 12h10", paq: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8", rec: "M6 3h12v18l-6-4-6 4z", perm: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5", rep: "M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7",
   hist: "M4 4h16v5H4zM6 9v11h12V9M10 13h4", inf: "M4 20h16M7 16v-5M12 16V6M17 16v-8", per: "M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6", reg: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" };
 ICO.vis = "M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 8v7M7.5 12.5l4.5-2.5 4.5 2.5M9 21l3-6 3 6"; ICO.fun = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7";
-ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.eq = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"; ICO.perfil = ICO.eq; ICO.eq = ICO.per; ICO.tar = "M6 4h12v17H6zM9 2h6v4H9zM9 13l2 2 4-4"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
+ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.eq = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"; ICO.perfil = ICO.eq; ICO.eq = ICO.per; ICO.tar = "M6 4h12v17H6zM9 2h6v4H9zM9 13l2 2 4-4"; ICO.llav = "M8 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h9M17 12v4M20.5 12v3"; ICO.enc = "M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2M9 14l2 2 4-4"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
-const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Registrar visitas y personal externo", paq: "Recibir y entregar paquetes", nov: "Registrar lo ocurrido", rec: "Registrar y entregar recados", avisos: "Mensajes de jefatura", perm: "Solicitar un permiso", al: "Asuntos por revisar", rep: "Informar las tareas del día", hist: "Mis reportes enviados", trab: "Informar el trabajo realizado", tar: "Mis tareas pendientes", eq: "Personal del condominio", ayuda: "Guía de uso y soporte" };
-const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Asuntos pendientes", inf: "Resumen del día para revisar o enviar", per: "Trabajo realizado por persona", avisos: "Enviar y leer mensajes", rondas: "Días y horas de mayor uso", tar: "Asignar y revisar tareas", usr: "Agregar o quitar personas", reg: "Plazos, tareas y estacionamientos", fun: "Agregar o quitar funciones" };
+const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Registrar visitas y personal externo", paq: "Recibir y entregar paquetes", llav: "Prestar, recibir y revisar llaves", enc: "Objetos por entregar a otra persona", nov: "Registrar lo ocurrido", rec: "Registrar y entregar recados", avisos: "Mensajes de jefatura", perm: "Solicitar un permiso", al: "Asuntos por revisar", rep: "Informar las tareas del día", hist: "Mis reportes enviados", trab: "Informar el trabajo realizado", tar: "Mis tareas pendientes", eq: "Personal del condominio", ayuda: "Guía de uso y soporte" };
+const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Asuntos pendientes", inf: "Resumen del día para revisar o enviar", per: "Trabajo realizado por persona", avisos: "Enviar y leer mensajes", rondas: "Días y horas de mayor uso", tar: "Asignar y revisar tareas", llav: "Inventario, préstamos y extravíos", usr: "Agregar o quitar personas", reg: "Plazos, tareas y estacionamientos", fun: "Agregar o quitar funciones" };
 const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
 const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
 const EMPRESAS = ["Chilexpress", "Starken", "Correos de Chile", "Mercado Libre", "Blue Express", "Otra"];
@@ -78,7 +82,7 @@ const sb = listo ? window.supabase.createClient(CFG.url, CFG.key, { global: { fe
 const lenta = (e) => /abort/i.test(e.message || e), sinRed = (e) => !navigator.onLine || /fetch|network|load failed|edge function/i.test(e.message || e);
 
 let S = null, gente = [], cur = null, tab = null, idate = null, DAY = null, big = false, busy = false;
-let visTrab = false, estVista = "llegadas", rondaVer = null, ronda = null, flDias = 7, ayDe = "";
+let visTrab = false, llExt = false, estVista = "llegadas", rondaVer = null, ronda = null, flDias = 7, ayDe = "";
 const RK = () => "relevo-ronda-" + cur;
 const guardaRonda = () => { try { ronda ? localStorage.setItem(RK(), JSON.stringify(ronda)) : localStorage.removeItem(RK()); } catch (e) {} };
 const cargaRonda = () => { try { ronda = JSON.parse(localStorage.getItem(RK()) || "null"); } catch (e) { ronda = null; } };
@@ -110,6 +114,11 @@ async function nuevo(tabla, fila, k = JSON.stringify(fila)) {
   await unaVez(sb.from(tabla).insert({ id: v.id, ...fila }));
   return v.id;
 }
+// Varias filas de una vez, con la misma protección: entran todas o ninguna.
+async function nuevos(tabla, filas) {
+  const k = tabla + JSON.stringify(filas), v = (envios[k] = envios[k] || filas.map(() => crypto.randomUUID()));
+  await unaVez(sb.from(tabla).insert(filas.map((f, i) => ({ id: v[i], ...f }))));
+}
 
 // ---------- Traducción de filas de la base de datos al formato de la app ----------
 const mShift = (r) => ({ id: r.id, userId: r.por, start: ms(r.ts), recibe: r.recibe, entrega: r.entrega, guards: r.guardias || "", equipos: r.equipos || "", obs: r.obs || "" });
@@ -120,6 +129,11 @@ const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion
 const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], empresa: r.empresa || "", lugar: r.lugar || "" });
 const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
 const mTar = (r) => ({ id: r.id, ts: ms(r.ts), from: r.de, to: r.para, que: r.que, vence: r.vence || "", estado: r.estado, nota: r.nota || "", byId: r.hecha_por, by: r.hecha_por ? nm(r.hecha_por) : "", byTs: ms(r.hecha_ts) });
+const mKey = (r) => ({ id: r.id, g: r.grupo, n: r.nombre || "", cant: r.cantidad, on: r.activa });
+const mMov = (r) => ({ id: r.id, ts: ms(r.ts), key: r.llave, ext: r.tipo === "extravio", cant: r.cantidad, cual: r.cual || "", who: r.quien || "", dep: r.depto || "", nota: r.nota || "", by: nm(r.por), end: ms(r.cierre), endBy: r.cierre_por ? nm(r.cierre_por) : "", perd: !!r.perdida });
+// Revisión del cambio de turno. Cada línea: t ("l" llave o "e" encargo), id, g grupo, n nombre, e esperadas, h las que hay.
+const mRev = (r) => ({ id: r.id, ts: ms(r.ts), by: nm(r.por), turno: r.turno || "", det: r.detalle || [] });
+const mEnc = (r) => ({ id: r.id, in: ms(r.ts), que: r.que, deja: r.deja, dep: r.depto || "", para: r.para, loc: r.lugar || "", fec: r.retira_el || "", obs: r.obs || "", by: nm(r.por), out: ms(r.entrega), who: r.entregado_a || "", outBy: r.entrega_por ? nm(r.entrega_por) : "" });
 const mVis = (r) => ({ id: r.id, in: ms(r.entrada), name: r.nombre, rut: r.rut || "", depto: r.depto, trab: r.motivo || "", out: ms(r.salida), by: nm(r.por) });
 const mPerm = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), tipo: r.tipo, desde: r.desde, hasta: r.hasta || "", hora: r.hora || "", motivo: r.motivo, estado: r.estado, resp: r.respuesta || "", respBy: r.resp_por ? nm(r.resp_por) : "", respTs: ms(r.resp_ts) });
 
@@ -128,7 +142,7 @@ async function todas(consulta) {
   const out = [];
   for (let i = 0; ; i += 1000) { const r = await q(consulta().range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; }
 }
-// Si falta correr la actualización 8 o 9 en Supabase, la app sigue funcionando y la pantalla lo avisa.
+// Si falta correr la actualización 8, 9 o 10 en Supabase, la app sigue funcionando y la pantalla lo avisa.
 const sinTabla = (e) => { if (e.code === "PGRST205" || e.code === "42P01") return null; throw e; };
 async function load() {
   const perfiles = await q(sb.from("perfiles").select("*").order("nombre"));
@@ -147,7 +161,7 @@ async function load() {
   const pd = Math.max(N.rules.plateDays || 30, 7);
   // Lo que está quitado en Funciones no se pide: así desaparece también de alertas, conteos y reportes.
   const nada = Promise.resolve([]), on = (k) => activa(k, N.rules);
-  const [tu, es, en, no, re, rp, av, le, pe, ro, vi, fi, ta] = await Promise.all([
+  const [tu, es, en, no, re, rp, av, le, pe, ro, vi, fi, ta, lk, lm, ec, lr] = await Promise.all([
     cons ? q(sb.from("turnos").select("*").gte("ts", iso(now() - 14 * D)).order("ts")) : nada,
     cons && on("est") ? todas(() => sb.from("estacionamientos").select("*").or(`salida.is.null,entrada.gte.${hace(pd)}`).order("entrada").order("id")) : nada,
     cons && on("paq") ? q(sb.from("encomiendas").select("*").or(`retiro.is.null,llegada.gte.${hace(14)}`)) : nada,
@@ -160,13 +174,17 @@ async function load() {
     cons && on("est") ? q(sb.from("rondas").select("*").gte("ts", iso(now() - pd * D)).order("ts")) : nada,
     cons && on("vis") ? todas(() => sb.from("visitas").select("*").gte("entrada", iso(dateMs(ymd(now())) - 2 * D)).order("entrada").order("id")).catch(sinTabla) : nada,
     conFichas(N.rules) && yo.role !== "externo" ? q(sb.from("fichas").select("*")).catch(sinTabla) : nada,
-    on("tar") ? q(sb.from("tareas").select("*").or(`estado.eq.pendiente,ts.gte.${hace(60)}`)).catch(sinTabla) : nada
+    on("tar") ? q(sb.from("tareas").select("*").or(`estado.eq.pendiente,ts.gte.${hace(60)}`)).catch(sinTabla) : nada,
+    cons && on("llav") ? q(sb.from("llaves").select("*").order("grupo").order("nombre")).catch(sinTabla) : nada,
+    cons && on("llav") ? q(sb.from("llaves_mov").select("*").or(`cierre.is.null,ts.gte.${hace(60)}`).order("ts")).catch(sinTabla) : nada,
+    cons && on("enc") ? q(sb.from("encargos").select("*").or(`entrega.is.null,ts.gte.${hace(30)}`).order("ts")).catch(sinTabla) : nada,
+    cons && (on("llav") || on("enc")) ? q(sb.from("revisiones").select("*").gte("ts", iso(now() - 14 * D)).order("ts")).catch(sinTabla) : nada
   ]);
   const reads = {};
   le.forEach((l) => ((reads[l.aviso] = reads[l.aviso] || {})[l.usuario] = ms(l.ts)));
   Object.assign(N, {
     shifts: tu.map(mShift), parking: es.map(mPark), packages: en.map(mPkg), news: no.map(mNews), recados: re.map(mRec),
-    reports: rp.map(mRep), permisos: pe.map(mPerm), rondas: ro.map(mRonda), visits: vi && vi.map(mVis), tareas: ta && ta.map(mTar), fichas: fi && Object.fromEntries(fi.map((f) => [f.usuario, { foto: f.foto || "", cumple: f.cumple || "" }])),
+    reports: rp.map(mRep), permisos: pe.map(mPerm), rondas: ro.map(mRonda), visits: vi && vi.map(mVis), tareas: ta && ta.map(mTar), llaves: lk && lm && lr && lk.map(mKey), llmov: (lm || []).map(mMov), encargos: ec && lr && ec.map(mEnc), revs: (lr || []).map(mRev), fichas: fi && Object.fromEntries(fi.map((f) => [f.usuario, { foto: f.foto || "", cumple: f.cumple || "" }])),
     avisos: av.map((r) => ({ id: r.id, ts: ms(r.ts), from: r.de, fromName: nm(r.de), to: r.para, title: r.titulo, body: r.cuerpo, important: r.importante, ref: r.ref || "", reads: reads[r.id] || {} }))
   });
   S = N; DAY = null;
@@ -175,13 +193,14 @@ async function load() {
 async function loadDay(d) {
   const a = iso(dateMs(d)), b = iso(dateMs(d) + D);
   const rng = (t, c, k) => k && !activa(k) ? [] : q(sb.from(t).select("*").gte(c, a).lt(c, b));
-  const [tu, es, e1, e2, no, re, rp, p1, p2_, ro, vi] = await Promise.all([
+  const [tu, es, e1, e2, no, re, rp, p1, p2_, ro, vi, lr, l1, l2, c1, c2] = await Promise.all([
     rng("turnos", "ts"), rng("estacionamientos", "entrada", "est"), rng("encomiendas", "llegada", "paq"), rng("encomiendas", "retiro", "paq"),
     rng("novedades", "ts"), rng("recados", "ts", "rec"), rng("reportes", "ts", "per"), rng("permisos", "ts", "perm"), rng("permisos", "resp_ts", "perm"), rng("rondas", "ts", "est"),
-    activa("vis") ? rng("visitas", "entrada").catch(sinTabla) : []
+    activa("vis") ? rng("visitas", "entrada").catch(sinTabla) : [], S.revs.length ? rng("revisiones", "ts") : [],
+    ...["ts", "cierre"].map((c) => (activa("llav") && S.llaves ? rng("llaves_mov", c) : [])), ...["ts", "entrega"].map((c) => (activa("enc") && S.encargos ? rng("encargos", c) : []))
   ]);
   const uniq = (l) => [...new Map(l.map((r) => [r.id, r])).values()];
-  DAY = { d, shifts: tu.map(mShift), park: es.map(mPark).sort((x, y) => x.in - y.in), pkgs: uniq([...e1, ...e2]).map(mPkg), news: no.map(mNews).sort((x, y) => x.ts - y.ts), rec: re.map(mRec), reps: rp.map(mRep), perm: uniq([...p1, ...p2_]).map(mPerm), rondas: ro.map(mRonda).sort((x, y) => x.ts - y.ts), vis: (vi || []).map(mVis).sort((x, y) => x.in - y.in) };
+  DAY = { d, shifts: tu.map(mShift), park: es.map(mPark).sort((x, y) => x.in - y.in), pkgs: uniq([...e1, ...e2]).map(mPkg), news: no.map(mNews).sort((x, y) => x.ts - y.ts), rec: re.map(mRec), reps: rp.map(mRep), perm: uniq([...p1, ...p2_]).map(mPerm), rondas: ro.map(mRonda).sort((x, y) => x.ts - y.ts), vis: (vi || []).map(mVis).sort((x, y) => x.in - y.in), revs: lr.map(mRev).sort((x, y) => x.ts - y.ts), encs: uniq([...c1, ...c2]).map(mEnc).sort((x, y) => x.in - y.in), lmov: uniq([...l1, ...l2]).map(mMov).filter((m) => llav(m.key)).sort((x, y) => x.ts - y.ts) };
 }
 
 // ---------- Alertas automáticas ----------
@@ -203,6 +222,10 @@ function alerts() {
   const vr = {}; (S.rondas || []).filter((x) => x.ts >= since).forEach((x) => new Set(x.found.map((i) => i.p)).forEach((pl) => (vr[pl] = (vr[pl] || 0) + 1)));
   Object.entries(vr).forEach(([pl, k]) => { if (k >= r.plateRepeat) a.push({ lv: "y", cat: "Registro de estacionamientos de visita", t: `${pl} apareció en ${k} registros de estacionamiento en ${r.plateDays} días`, s: "Uso habitual. Revisar con administración." }); });
   S.recados.filter((x) => !x.done && n - x.ts > D).forEach((x) => a.push({ lv: "y", cat: "Recado", t: `Recado para ${x.para} sin entregar hace más de un día`, s: x.desc }));
+  llAb(true).forEach((m) => a.push({ lv: "r", cat: "Llaves", t: `Llave extraviada: ${llMovNom(m)}`, s: `Registrada el ${dt(m.ts)}. Evaluar una copia o el cambio de cerradura.` }));
+  const lf = revFaltan(); if (lf.length) a.push({ lv: "r", cat: "Revisión de turno", t: `No se encontró en la última revisión: ${lf.join(", ")}`, s: `Revisión del ${dt(revUlt().ts)}, realizada por ${revUlt().by}.` });
+  llAb().forEach((m) => { const d = Math.floor((n - m.ts) / D); if (d >= (r.llavDays || 1)) a.push({ lv: "y", cat: "Llaves", t: `${llMovNom(m)}: ${pl(d, "día", "días")} en préstamo${m.dep ? " · " + llDep(m.dep) : ""}`, s: "Solicitar la devolución." }); });
+  encPen().forEach((x) => { const d = Math.floor((n - x.in) / D), fr = x.loc === FRIO && d >= 1, ve = x.fec && x.fec < ymd(n); if (fr || ve || d >= (r.encDays || 2)) a.push({ lv: fr ? "r" : "y", cat: "Encargo", t: `${x.que}${x.dep ? " · " + llDep(x.dep) : ""}: ${d < 1 ? "pendiente de retiro" : pl(d, "día", "días") + " sin retirar"}${fr ? " y requiere refrigeración" : ""}`, s: ve ? `El retiro estaba previsto para el ${fdate(x.fec)}. Avisar a la persona.` : "Avisar a la persona que lo retira o a quien lo dejó." }); });
   return a.sort((x, y) => (x.lv === "r" ? 0 : 1) - (y.lv === "r" ? 0 : 1));
 }
 function plateCheck(p) {
@@ -227,7 +250,11 @@ function sugList(id) {
     const m = {}; (S.visits || []).forEach((v) => { const o = (m[v.name] = m[v.name] || { n: 0 }); if (!!v.trab === visTrab) { o.n++; o.v = v; } });
     return Object.entries(m).filter(([, o]) => o.v).map(([v, o]) => ({ v, n: o.n, info: visTrab ? o.v.trab : "depto. " + o.v.depto, fill: visTrab ? { "v-mot": o.v.trab, "v-lug": o.v.depto } : { "v-dep": o.v.depto } }));
   }
-  if (id === "e-dep" || id === "p-dep" || id === "n-dep" || id === "v-dep") return cnt([...S.parking.map((v) => v.depto), ...(S.visits || []).filter((v) => !v.trab).map((v) => v.depto), ...S.packages.map((p) => p.depto), ...S.news.map((x) => x.depto)].map(up));
+  if (id === "e-dep" || id === "p-dep" || id === "n-dep" || id === "v-dep" || id === "c-dep") return cnt([...S.parking.map((v) => v.depto), ...(S.visits || []).filter((v) => !v.trab).map((v) => v.depto), ...S.packages.map((p) => p.depto), ...S.news.map((x) => x.depto)].map(up));
+  if (id === "lm-quien") { const m = {}; S.llmov.forEach((v) => { if (v.who) { const o = (m[v.who] = m[v.who] || { n: 0 }); o.n++; o.d = v.dep; } }); return Object.entries(m).map(([v, o]) => ({ v, n: o.n, info: o.d ? llDep(o.d) : "", fill: { "lm-dep": o.d } })); }
+  if (id === "c-que") return cnt((S.encargos || []).map((x) => x.que));
+  if (id === "c-deja" || id === "c-ret") return cnt((S.encargos || []).flatMap((x) => [x.deja, x.para]));
+  if (id === "li-g") return cnt((S.llaves || []).filter((k) => k.on).map((k) => k.g));
   if (id === "r-para") return cnt(S.recados.map((x) => String(x.para || "").trim()));
   if (id.startsWith("w-")) { const p = S.packages.find((p) => "w-" + p.id === id); return p ? cnt(S.packages.filter((q) => up(q.depto) === up(p.depto)).map((q) => String(q.who || "").trim())) : []; }
   return null;
@@ -492,9 +519,85 @@ function rondaAgrega(sp, pl) {
   guardaRonda(); render(); setTimeout(() => { const f = $("#rd-spot"); if (f) f.focus(); }, 50);
 }
 
+// ---------- Llaves, encargos y revisión del cambio de turno ----------
+// Una llave con nombre se marca una por una. Sin nombre, la fila guarda solo el total de esa torre o espacio.
+const FRIO = "Refrigerador", LUGENC = ["Conserjería", "Bodega", FRIO];
+const llav = (id) => (S.llaves || []).find((k) => k.id === id);
+const llaves = () => (S.llaves || []).filter((k) => k.on);
+const llAb = (ext = false) => (S.llmov || []).filter((m) => !m.end && m.ext === ext && (llav(m.key) || {}).on).sort((a, b) => b.ts - a.ts);
+const llHay = (k) => k.cant - S.llmov.filter((m) => m.key === k.id && !m.end).reduce((n, m) => n + m.cant, 0);
+const llDep = (d) => (/^\d+\s?[a-zA-Z]?$/.test(d) ? "depto. " + d : d);
+const llMovNom = (m) => { const k = llav(m.key); return `${k.n || (m.cual ? (m.cant > 1 ? m.cant + " llaves: " : "") + m.cual : pl(m.cant, "llave", "llaves"))} (${k.g})`; };
+const llGrupos = (l) => Object.entries(l.reduce((o, k) => ((o[k.g] = o[k.g] || []).push(k), o), {}));
+const encPen = () => (S.encargos || []).filter((x) => !x.out).sort((a, b) => a.in - b.in);
+const encNom = (x) => `${x.que}${x.dep ? " (" + llDep(x.dep) + ")" : ""}`;
+const revUlt = () => S.revs[S.revs.length - 1];
+const revItem = (i) => (i.t === "e" ? i.n : i.n ? `${i.n} (${i.g})` : `${pl(Math.abs(i.e - i.h), "llave", "llaves")} de ${i.g}`);
+const revMal = (r) => r.det.filter((i) => i.h < i.e && activa(i.t === "e" ? "enc" : "llav"));
+// Lo que faltó en la última revisión y sigue sin explicación: se retira al registrar el extravío, el préstamo, la entrega o una revisión completa.
+function revFaltan() {
+  const r = revUlt(); if (!r) return [];
+  return revMal(r).filter((i) => {
+    if (i.t === "e") return encPen().some((x) => x.id === i.id);
+    const k = llav(i.id); if (!k || !k.on) return false;
+    return i.n ? llHay(k) > 0 && !S.llmov.some((m) => m.key === k.id && Math.max(m.ts, m.end || 0) > r.ts) : i.e - i.h > S.llmov.filter((m) => m.key === k.id && m.ext && m.ts > r.ts).reduce((n, m) => n + m.cant, 0);
+  }).map(revItem);
+}
+// Resumen de una revisión en palabras: "Llaves: completas (47). Encargos: falta bolsa (depto. 611)".
+function revTxt(r) {
+  return [["l", "Llaves", "llav"], ["e", "Encargos", "enc"]].map(([t, n, k]) => {
+    const l = r.det.filter((i) => i.t === t); if (!l.length || !activa(k)) return "";
+    const e = l.reduce((a, i) => a + i.e, 0), f = l.filter((i) => i.h < i.e), m = l.filter((i) => i.h > i.e);
+    return `${n}: ${f.length ? "falta " + f.map(revItem).join(", ") : m.length ? "sin faltantes" : t === "l" ? `completas (${e})` : `completos (${e})`}${m.length ? `; hay ${m.map(revItem).join(", ")} de más` : ""}.`;
+  }).filter(Boolean).join(" ");
+}
+// Cuadre de llaves del turno: cuántas se recibieron, cuántas se entregan y si hubo movimientos.
+function llCuadre(R) {
+  const K = llaves(); if (!K.length) return null;
+  const hay = K.reduce((a, k) => a + llHay(k), 0), v = R.revs.find((x) => x.det.some((i) => i.t === "l")), rec = v ? v.det.filter((i) => i.t === "l").reduce((a, i) => a + i.h, 0) : null;
+  const M = R.lmov, c = [[M.filter((m) => !m.ext && R.en(m.ts)), "préstamo", "préstamos"], [M.filter((m) => !m.ext && !m.perd && R.en(m.end)), "devolución", "devoluciones"], [M.filter((m) => m.ext && R.en(m.ts)), "extravío", "extravíos"], [M.filter((m) => m.ext && R.en(m.end)), "llave repuesta", "llaves repuestas"]].filter((x) => x[0].length).map(([l, a, b]) => pl(l.length, a, b));
+  return { hay, rec, txt: c.length ? `Movimientos del turno: ${c.join(", ")}.` : `No se usó ninguna llave en este turno${rec === hay ? ": es la misma cantidad que se recibió" : ""}.` };
+}
+// Campos para revisar. Lo prestado o extraviado se informa, pero no se pide.
+function revCampos() {
+  const todas = (n) => (n > 1 ? '<button type="button" class="ghost mini" data-a="rvall">Marcar todo</button>' : ""), casilla = (k, h) => `<label><input type="checkbox" id="rv-${k}" name="k_${k}"> <span>${h}</span></label>`;
+  const A = llGrupos(llaves()).map(([g, l]) => `<div class="rev"><div class="item"><b>${esc(g)}</b>${todas(l.filter((k) => k.n && llHay(k) > 0).length)}</div>${l.map((k) => {
+    if (!k.n) return `<label>Total de llaves<input type="number" inputmode="numeric" min="0" max="999" id="rv-${k.id}" name="k_${k.id}" data-rt="${k.id}" placeholder="Cuente e ingrese el total"><span class="spotmsg" id="rt-${k.id}"></span></label>`;
+    const m = S.llmov.find((x) => x.key === k.id && !x.end);
+    return `<div class="chk">${m ? `<p class="mut">${esc(k.n)}: ${m.ext ? "extraviada" : "en préstamo"}</p>` : casilla(k.id, esc(k.n))}</div>`;
+  }).join("")}</div>`), p = encPen();
+  if (p.length) A.push(`<div class="rev"><div class="item"><b>Encargos por entregar</b>${todas(p.length)}</div><div class="chk">${p.map((x) => casilla(x.id, `${esc(x.que)} para ${esc(x.para)}<br><small>${x.dep ? esc(llDep(x.dep)) + " · " : ""}${esc(x.loc)}</small>`)).join("")}</div></div>`);
+  const k = llaves().reduce((a, x) => a + llHay(x), 0);
+  return A.length ? `<button type="button" class="ghost" data-a="rvtodo" style="width:100%;margin-bottom:12px">Está todo: ${[k ? pl(k, "llave", "llaves") : "", p.length ? pl(p.length, "encargo", "encargos") : ""].filter(Boolean).join(" y ")}</button>${A.join("")}` : "";
+}
+function revTotal(t) {
+  const k = llav(t.dataset.rt), m = $("#rt-" + t.dataset.rt); if (!k || !m) return;
+  const d = llHay(k) - (parseInt(t.value) || 0), f = k.cant - llHay(k);
+  m.className = "spotmsg " + (d ? "r" : "g");
+  m.textContent = t.value === "" ? "" : (d > 0 ? `Falta${d > 1 ? "n" : ""} ${d} de ${llHay(k)}` : d < 0 ? `Hay ${-d} más de lo registrado (${llHay(k)})` : "Completo ✓") + (f ? `. Fuera de conserjería: ${f}` : "");
+}
+// Lee lo marcado. Devuelve null si no se revisó nada y false si hay que corregir antes de guardar.
+function revLee(f) {
+  const det = [], el = (id) => f.elements["k_" + id]; let toco = false, vacio = "";
+  llaves().forEach((k) => { const c = el(k.id), e = llHay(k); if (!c) return;
+    if (k.n) { toco = toco || c.checked; if (e > 0) det.push({ t: "l", id: k.id, g: k.g, n: k.n, e: 1, h: c.checked ? 1 : 0 }); }
+    else if (c.value === "") vacio = vacio || k.g; else { toco = true; det.push({ t: "l", id: k.id, g: k.g, n: "", e, h: Math.max(0, parseInt(c.value) || 0) }); } });
+  encPen().forEach((x) => { const c = el(x.id); if (!c) return; toco = toco || c.checked; det.push({ t: "e", id: x.id, n: encNom(x), e: 1, h: c.checked ? 1 : 0 }); });
+  if (!toco) return null;
+  if (vacio) { toast(`Ingrese el total de llaves de ${vacio}`); return false; }
+  const m = det.filter((i) => i.h < i.e).map(revItem);
+  return !m.length || confirm(`Sin marcar o con faltantes: ${m.join(", ")}. Quedará como alerta para la jefatura. ¿Guardar?`) ? det : false;
+}
+// Muestra los campos que corresponden a la llave elegida o al tipo de inventario.
+function llSync() {
+  const s = $("#lm-key"), c = s && $("#lm-tot"), i = $("#li-mod"), ver = (e, on) => { e.hidden = !on; e.querySelectorAll("input, textarea").forEach((x) => { x.disabled = !on; }); };
+  if (s) { const k = llav(s.value); ver(c, k && !k.n); if (k && !k.n) $("#lm-cant").max = llHay(k); }
+  if (i) { const t = $("#li-t").checked; ver($("#li-uno"), !t); ver($("#li-tot"), t); }
+}
+
 // ---------- Ayuda ----------
 // [pantalla, pregunta, pasos, para quién]. Cada persona ve solo las preguntas de sus pantallas.
-// "jefe" es jefatura y administrador; "equipo" es el resto; "sinclave", quien no puede cambiar claves. Sin pantalla, la ven todos.
+// "jefe" es jefatura y administrador; "equipo" es el resto; "sinclave", quien no puede cambiar claves; "rev", si se usan llaves o encargos. Sin pantalla, la ven todos.
 const AYUDA = [
   ["turno", "¿Cómo recibir el turno?", ["Vaya a Registrar relevo de turno.", "Indique quién entrega y el estado de los equipos.", "Toque Guardar relevo."]],
   ["turno", "¿Cómo terminar el turno?", ["Toque Terminar turno y enviar reporte a la jefatura.", "El reporte se genera con lo registrado durante el turno y se envía a la jefatura."]],
@@ -507,6 +610,12 @@ const AYUDA = [
   ["vis", "¿Cómo registrar una visita a pie?", ["Ingrese su nombre y el departamento que visita. La hora se registra automáticamente.", "Si aparece el campo RUT o pasaporte, solicítelo. Si es opcional, puede quedar vacío.", "Toque Registrar visita."]],
   ["paq", "¿Cómo registrar una encomienda?", ["Ingrese el departamento y elija la empresa y el lugar donde queda guardada.", "Si son varias cajas, indíquelo en Observación.", "Toque Registrar encomienda."]],
   ["paq", "¿Cómo entregar una encomienda?", ["Búsquela en Pendientes de retiro.", "Ingrese quién la retira y toque Entregado."]],
+  ["turno", "¿Cómo revisar llaves y encargos al recibir el turno?", ["En Registrar relevo de turno, vaya a Revisión al recibir.", "Marque cada llave y cada encargo que se encuentra en conserjería. Donde se pide el total, cuente las llaves e ingrese la cantidad. Si no hay cambios, toque Está todo.", "Toque Guardar relevo. Lo que falte queda como alerta para la jefatura."], "rev"],
+  ["enc", "¿Cómo recibir un encargo?", ["Indique el objeto, quién lo deja y quién lo retira.", "Elija dónde queda guardado. Si requiere frío, elija Refrigerador.", "Toque Registrar encargo. Se incluye en cada cambio de turno hasta su entrega."]],
+  ["enc", "¿Cómo entregar un encargo?", ["Búsquelo en Por entregar.", "Verifique el nombre de quien retira y toque Entregado. Si es otra persona, cambie el nombre antes."]],
+  ["llav", "¿Cómo prestar una llave?", ["En Registrar salida de una llave, deje marcado Préstamo y elija la llave.", "Indique quién la recibe y su departamento, empresa o área.", "Toque Registrar préstamo. Cuando la devuelvan, búsquela en En préstamo y toque Registrar devolución."]],
+  ["llav", "¿Qué hacer si falta una llave?", ["En Registrar salida de una llave, toque Extravío y elija la llave.", "Describa lo ocurrido y toque Registrar extravío. La jefatura lo ve en Alertas.", "Si aparece o se repone, toque Encontrada o repuesta."]],
+  ["llav", "¿Cómo registrar el inventario de llaves?", ["Vaya a Agregar llaves al inventario e indique la torre o el espacio.", "Elija Detallar cada llave para controlarlas una por una, o Solo el total para contar las de una torre.", "Toque Agregar al inventario. La revisión aparece en el próximo cambio de turno."], "jefe"],
   ["rec", "¿Cómo registrar un recado?", ["Indique el destinatario y el mensaje.", "Toque Guardar recado.", "Una vez comunicado a la persona, toque Entregado."]],
   ["rep", "¿Cómo enviar el reporte del día?", ["Marque las tareas que realizó.", "Si quedó algo pendiente o faltan materiales, indíquelo en Observaciones.", "Agregue fotos si lo desea y toque Enviar a la jefatura."]],
   ["trab", "¿Cómo reportar el trabajo realizado?", ["Indique el lugar y el trabajo realizado.", "Si quedó algo pendiente, indíquelo.", "Agregue fotos si lo desea y toque Enviar a la jefatura."]],
@@ -536,7 +645,7 @@ const AYUDA = [
 ];
 function vAyuda() {
   const u = me(), boss = isBoss(u), tb = tabsDe(u), tiene = (k) => tb.some((t) => t[0] === k), sp = CFG.soporte || {}, wa = String(sp.whatsapp || "").replace(/\D/g, "");
-  const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "ficha" ? conFichas() && u.role !== "externo" : q === "sinclave" ? u.role !== "admin" : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
+  const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "ficha" ? conFichas() && u.role !== "externo" : q === "sinclave" ? u.role !== "admin" : q === "rev" ? activa("llav") || activa("enc") : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
   const ir = (k) => k ? `<button type="button" class="ghost" ${k === "est" ? 'data-a="estv" data-v="llegadas"' : `data-a="tab" data-t="${k}"`}>Ir a ${EN_INICIO[k] || tb.find((t) => t[0] === k)[1]}</button>` : "";
   return `<h2>Ayuda</h2>
   <div class="card"><h3>Si la aplicación no guarda o no carga</h3><ol class="pasos"><li>Verifique la conexión a internet, por wifi o datos móviles.</li><li>Vuelva a la pantalla e intente guardar de nuevo. El texto se conserva si no ha cerrado la aplicación.</li><li>Si los datos no cargan, toque <b>Menú</b> y luego <b>Actualizar</b>.</li><li>Si el problema continúa, registre en papel, con la hora, e ingrese los datos en Relevo al recuperar la conexión.</li></ol></div>
@@ -556,14 +665,16 @@ function turnoDatos() {
     news: S.news.filter((x) => en(x.ts)).sort((a, b) => a.ts - b.ts), rec: S.recados.filter((x) => en(x.ts)),
     regs: (S.rondas || []).filter((r) => en(r.ts)), vis: (S.visits || []).filter((v) => en(v.in)),
     dentro: S.parking.filter((v) => !v.out), bodega: S.packages.filter((p) => !p.out), abiertas: S.news.filter((x) => x.open), sinEntregar: S.recados.filter((x) => !x.done), tarPen: (S.tareas || []).filter((x) => x.to === "conserjeria" && x.estado === "pendiente"), tarYa: (S.tareas || []).filter((x) => x.estado !== "pendiente" && en(x.byTs) && S.users.some((p) => p.id === x.byId && isTurno(p))), adentro: (S.visits || []).filter((v) => v.trab && !v.out),
+    revs: S.revs.filter((x) => en(x.ts)), lmov: (S.llmov || []).filter((m) => llav(m.key)), lafu: llAb(), encs: S.encargos || [], enpe: encPen(), en,
     al: alerts() };
 }
 function turnoTexto(R, u) {
+  const LC = llCuadre(R);
   const L = [`REPORTE DE TURNO · ${CFG.condominio || ""}`, `${u.name} · desde ${dt(R.start)} hasta ${dt(R.n)}`];
   if (R.shift) L.push(`Recibió de ${R.shift.entrega}. Equipos: ${R.shift.equipos || "sin dato"}${R.shift.obs ? ". " + R.shift.obs : ""}`);
   // Las secciones sin nada anotado no se escriben, para que el reporte sea corto.
   const sec = (t, l, f) => { if (!l.length) return; L.push("", `${t} (${l.length})`); l.forEach((x) => L.push("- " + f(x))); };
-  if (![R.lleg, R.sal, R.vis, R.regs, R.pin, R.pout, R.news, R.rec, R.tarYa].some((l) => l.length)) L.push("", "Sin movimientos registrados en este turno.");
+  if (![R.lleg, R.sal, R.vis, R.regs, R.pin, R.pout, R.news, R.rec, R.tarYa, R.revs, R.lmov.filter((m) => R.en(m.ts) || R.en(m.end)), R.encs.filter((x) => R.en(x.in) || R.en(x.out))].some((l) => l.length)) L.push("", "Sin movimientos registrados en este turno.");
   sec("LLEGADAS DE VISITAS", R.lleg, (v) => `${hm(v.in)} ${v.plate} en ${v.spot}, depto. ${v.depto}${v.metodo ? " (" + v.metodo + ")" : ""}`);
   sec("SALIDAS MARCADAS", R.sal, (v) => `${hm(v.out)} ${v.plate} (${v.spot})`);
   // Los nombres de las visitas no van en el texto, porque se copia y se reenvía por WhatsApp o correo.
@@ -572,12 +683,20 @@ function turnoTexto(R, u) {
   sec("REGISTROS DE ESTACIONAMIENTOS DE VISITA", R.regs, (r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; return `${hm(r.ts)}: ${pl(r.found.length, "vehículo", "vehículos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`; });
   sec("ENCOMIENDAS RECIBIDAS", R.pin, (p) => `${hm(p.in)} depto. ${p.depto}, ${p.empresa}, ${p.loc}`);
   sec("ENCOMIENDAS ENTREGADAS", R.pout, (p) => `${hm(p.out)} depto. ${p.depto}, retiró ${p.who}`);
+  sec("REVISIÓN AL RECIBIR EL TURNO", R.revs, (x) => `${hm(x.ts)} ${revTxt(x)}`);
+  // En llaves y encargos tampoco van los nombres: el detalle queda en Relevo.
+  sec("LLAVES PRESTADAS", R.lmov.filter((m) => !m.ext && R.en(m.ts)), (m) => `${hm(m.ts)} ${llMovNom(m)}${m.dep ? ", " + llDep(m.dep) : ""}`);
+  sec("LLAVES DEVUELTAS", R.lmov.filter((m) => !m.ext && !m.perd && R.en(m.end)), (m) => `${hm(m.end)} ${llMovNom(m)}`);
+  sec("LLAVES EXTRAVIADAS", R.lmov.filter((m) => m.ext && R.en(m.ts)), (m) => `${hm(m.ts)} ${llMovNom(m)}${m.end ? " [RESUELTO]" : ""}`);
+  sec("ENCARGOS RECIBIDOS", R.encs.filter((x) => R.en(x.in)), (x) => `${hm(x.in)} ${encNom(x)}, ${x.loc}`);
+  sec("ENCARGOS ENTREGADOS", R.encs.filter((x) => R.en(x.out)), (x) => `${hm(x.out)} ${encNom(x)}`);
   sec("NOVEDADES", R.news, (x) => `${hm(x.ts)} ${x.type}${x.depto ? " (depto. " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`);
   sec("TAREAS RESPONDIDAS", R.tarYa, (x) => `${hm(x.byTs)} ${x.que}: ${x.estado === "hecha" ? "realizada" : "no realizada"}${x.nota ? " (" + x.nota + ")" : ""}`);
   sec("RECADOS", R.rec, (x) => `${x.para}: ${x.desc}${x.done ? " (entregado)" : ""}`);
   L.push("", "QUEDA PARA EL SIGUIENTE TURNO", ...[
     ["est", `- Vehículos de visita estacionados: ${R.dentro.length}${R.dentro.length ? " (" + R.dentro.map((v) => v.spot + " " + v.plate).join(", ") + ")" : ""}`],
-    ["vis", `- Personas externas adentro: ${R.adentro.length}${R.adentro.length ? " (" + R.adentro.map((v) => v.trab + " en " + v.depto).join(", ") + ")" : ""}`], ["paq", `- Paquetes en bodega: ${R.bodega.length}`], ["", `- Novedades abiertas: ${R.abiertas.length}`], ["rec", `- Recados sin entregar: ${R.sinEntregar.length}`], ["tar", `- Tareas pendientes de conserjería: ${R.tarPen.length}${R.tarPen.length ? " (" + R.tarPen.map((x) => x.que).join("; ") + ")" : ""}`]
+    ["vis", `- Personas externas adentro: ${R.adentro.length}${R.adentro.length ? " (" + R.adentro.map((v) => v.trab + " en " + v.depto).join(", ") + ")" : ""}`], ["paq", `- Paquetes en bodega: ${R.bodega.length}`],
+    ["enc", `- Encargos por entregar: ${R.enpe.length}${R.enpe.length ? " (" + R.enpe.map((x) => encNom(x) + " en " + x.loc).join("; ") + ")" : ""}`], ["llav", LC ? `- Llaves que se entregan: ${LC.hay}${LC.rec === null ? "" : ` (recibidas: ${LC.rec})`}. ${LC.txt}` : "- Llaves: sin inventario registrado"], ["llav", `- Llaves en préstamo: ${R.lafu.length}${R.lafu.length ? " (" + R.lafu.map((m) => llMovNom(m) + (m.dep ? ", " + llDep(m.dep) : "")).join("; ") + ")" : ""}`], ["", `- Novedades abiertas: ${R.abiertas.length}`], ["rec", `- Recados sin entregar: ${R.sinEntregar.length}`], ["tar", `- Tareas pendientes de conserjería: ${R.tarPen.length}${R.tarPen.length ? " (" + R.tarPen.map((x) => x.que).join("; ") + ")" : ""}`]
   ].filter(([k]) => !k || activa(k)).map((x) => x[1]));
   sec("ALERTAS ACTIVAS", R.al, (a) => `[${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`);
   return L.join("\n");
@@ -626,20 +745,21 @@ perm() {
   <h2>Mis solicitudes</h2>${mine.map((p) => permCard(p)).join("") || '<p class="mut">Aún no ha pedido permisos.</p>'}`;
 },
 turno() {
-  const s = S.shifts[S.shifts.length - 1], u = me(), R = turnoDatos();
+  const s = S.shifts[S.shifts.length - 1], u = me(), R = turnoDatos(), LC = llCuadre(R), rc = revCampos(), rev = (x) => { const v = S.revs.find((y) => y.turno === x.id); return v ? revTxt(v) : ""; };
   const fin = `<div class="card fin"><h2 style="margin-top:0">Terminar mi turno</h2><p class="mut" style="margin-top:-4px">Los registros desde ${dt(R.start)} se reúnen en un reporte que se envía a la jefatura.</p>
   <div class="big chico">${activa("est") ? `<div><b>${R.lleg.length}</b>${activa("vis") ? "Vehículos que llegaron" : "Llegadas"}</div><div><b>${R.sal.length}</b>${activa("vis") ? "Vehículos que salieron" : "Salidas"}</div><div><b>${R.regs.length}</b>Registros estac.</div>` : ""}${activa("vis") ? `<div><b>${R.vis.length}</b>Visitas y externos</div>` : ""}${activa("paq") ? `<div><b>${R.pin.length + R.pout.length}</b>Encomiendas</div>` : ""}<div><b>${R.news.length}</b>Novedades</div><div class="${R.al.length ? "hot" : ""}"><b>${R.al.length}</b>Alertas</div></div>
+  ${LC ? `<p class="lcua"><b>Llaves que se entregan: ${LC.hay}</b>${LC.rec === null ? "" : ` · recibidas: ${LC.rec}`}<br><small>${LC.txt}</small></p>` : ""}
   <button type="button" class="pk" data-a="tfin" style="width:100%;margin-top:12px">Terminar turno y enviar reporte a la jefatura</button></div>`;
-  return (isTurno(u) || u.role === "admin" ? fin : "") + `<h2>Turno actual</h2>${s ? `<div class="card">${nm(s.userId) === s.recibe ? ava(s.userId) : ""}<b>Recibió:</b> ${esc(s.recibe)} · <b>Entregó:</b> ${esc(s.entrega)}<br><b>Guardias:</b> ${esc(s.guards)}<br><b>Equipos:</b> ${esc(s.equipos)}${s.obs ? `<br><b>Obs.:</b> ${esc(s.obs)}` : ""}<br><small>Desde ${dt(s.start)}</small></div>` : '<p class="mut">Aún no hay turnos registrados.</p>'}
+  return (isTurno(u) || u.role === "admin" ? fin : "") + `<h2>Turno actual</h2>${s ? `<div class="card">${nm(s.userId) === s.recibe ? ava(s.userId) : ""}<b>Recibió:</b> ${esc(s.recibe)} · <b>Entregó:</b> ${esc(s.entrega)}<br><b>Guardias:</b> ${esc(s.guards)}<br><b>Equipos:</b> ${esc(s.equipos)}${rev(s) ? `<br>${esc(rev(s))}` : ""}${s.obs ? `<br><b>Obs.:</b> ${esc(s.obs)}` : ""}<br><small>Desde ${dt(s.start)}</small></div>` : '<p class="mut">Aún no hay turnos registrados.</p>'}
   <h2>Registrar relevo de turno</h2>
   <form id="f-turno" class="card"><div class="row">
   <label>Quién recibe<input id="t-rec" name="recibe" required value="${esc(u.name)}"></label>
   <label>Quién entrega<input id="t-ent" name="entrega" required></label></div>
   <label>Guardias en el turno<input id="t-gua" name="guards" value="${esc(u.name)}"></label>
-  <label>Estado de equipos<input id="t-eq" name="equipos" placeholder="Radios, llaves, cámaras, linternas"></label>
-  <label>Observaciones al recibir<textarea id="t-obs" name="obs"></textarea></label>
+  <label>Estado de equipos<input id="t-eq" name="equipos" placeholder="${activa("llav") ? "Radios, cámaras, linternas" : "Radios, llaves, cámaras, linternas"}"></label>
+  ${rc ? `<h3 class="rvt">Revisión al recibir</h3><p class="mut" style="margin:4px 0 12px">Marque lo que se encuentra en conserjería.</p>${rc}` : ""}<label>Observaciones al recibir<textarea id="t-obs" name="obs"></textarea></label>
   <button class="pk">Guardar relevo</button></form>
-  <h2>Turnos anteriores</h2>${S.shifts.slice(0, -1).reverse().slice(0, 5).map((s) => `<div class="card"><b>${dt(s.start)}</b> · ${esc(s.recibe)} recibió de ${esc(s.entrega)}<br><small>${esc(s.equipos)}</small></div>`).join("") || '<p class="mut">Sin turnos anteriores.</p>'}`;
+  <h2>Turnos anteriores</h2>${S.shifts.slice(0, -1).reverse().slice(0, 5).map((s) => `<div class="card"><b>${dt(s.start)}</b> · ${esc(s.recibe)} recibió de ${esc(s.entrega)}<br><small>${esc(s.equipos)}${rev(s) ? (s.equipos ? "<br>" : "") + esc(rev(s)) : ""}</small></div>`).join("") || '<p class="mut">Sin turnos anteriores.</p>'}`;
 },
 est() {
   if (estVista === "ronda") return segEst() + vRonda();
@@ -689,7 +809,8 @@ fun() {
   const m = S.rules.visRut || "opcional";
   return `<h2>Funciones del condominio</h2><p class="mut" style="margin-top:-4px">Active las funciones que usa este condominio. Al quitar una función, deja de mostrarse para todos y sus registros se conservan.</p>
   ${MODS.map(([k, n, d]) => { const on = activa(k); return `<div class="card"><div class="item"><div><b>${n}</b> <span class="badge ${on ? "g" : ""}">${on ? "En uso" : "Quitada"}</span><br><small>${d}</small></div><button type="button" class="${on ? "ghost" : "pk"}" data-a="mod" data-k="${k}" data-v="${on ? "" : "1"}" aria-label="${on ? "Quitar" : "Agregar"} ${n}">${on ? "Quitar" : "Agregar"}</button></div>
-  ${k === "vis" && on ? `<form id="f-vcfg" style="margin-top:14px"><div class="row"><label>RUT o pasaporte<select id="vc-rut" name="rut">${Object.entries(RUTS).map(([c, l]) => `<option value="${c}"${c === m ? " selected" : ""}>${l}</option>`).join("")}</select></label><label>Borrar después de (días)<input type="number" id="vc-dias" name="dias" min="1" max="365" required value="${S.rules.visDays || 30}"></label></div><button>Guardar cambios</button></form>` : ""}</div>`; }).join("")}
+  ${k === "vis" && on ? `<form id="f-vcfg" style="margin-top:14px"><div class="row"><label>RUT o pasaporte<select id="vc-rut" name="rut">${Object.entries(RUTS).map(([c, l]) => `<option value="${c}"${c === m ? " selected" : ""}>${l}</option>`).join("")}</select></label><label>Borrar después de (días)<input type="number" id="vc-dias" name="dias" min="1" max="365" required value="${S.rules.visDays || 30}"></label></div><button>Guardar cambios</button></form>` : ""}
+  ${on && PLAZO[k] ? `<form class="plz ret" data-k="${k}" style="align-items:end"><label style="flex:1 1 180px;margin:0">${PLAZO[k][1]}<input type="number" id="pz-${k}" name="dias" min="1" max="60" required value="${S.rules[PLAZO[k][0]] || PLAZO[k][2]}"></label><button>Guardar</button></form>` : ""}</div>`; }).join("")}
   <p class="mut">Siempre están: Turno, Novedades, Alertas, Avisos y mensajes, e Informe diario.</p>`;
 },
 paq() {
@@ -705,6 +826,50 @@ paq() {
   ${pen.map((p) => { const d = Math.floor((n - p.in) / D), lv = d >= r.pkgMax ? "r" : d >= r.pkgWarn ? "y" : ""; return `<div class="card"><div class="item"><div><b>Depto. ${esc(p.depto)}</b> · ${esc(p.empresa)} <span class="badge ${lv}">${d === 0 ? "Hoy" : d === 1 ? "1 día" : d + " días"}</span><br><small>${esc(p.loc)} · llegó ${dt(p.in)}${p.obs ? " · " + esc(p.obs) : ""}</small></div></div>
   <form class="ret" data-id="${p.id}"><input name="who" id="w-${p.id}" placeholder="Quién retira" required><button>Entregado</button></form></div>`; }).join("") || '<p class="mut">No hay paquetes pendientes.</p>'}
   <h2>Entregados recientemente</h2>${ret.map((p) => `<div class="card"><b>Depto. ${esc(p.depto)}</b> · ${esc(p.empresa)}<br><small>Retiró ${esc(p.who)} el ${dt(p.out)}</small></div>`).join("") || '<p class="mut">Sin entregas.</p>'}`;
+},
+enc() {
+  if (!S.encargos) return '<h2>Encargos</h2><p class="mut">Para usar esta función, ejecute la actualización 10 en Supabase.</p>';
+  const n = now(), pen = encPen(), ya = S.encargos.filter((x) => x.out).sort((a, b) => b.out - a.out).slice(0, 30), lim = S.rules.encDays || 2;
+  return `<h2>Recibir un encargo</h2><p class="mut" style="margin-top:-4px">Objetos que una persona deja en conserjería para que otra los retire.</p>
+  <form id="f-enc" class="card"><label>Objeto<input id="c-que" name="que" required maxlength="120" autocomplete="off" placeholder="Ej.: llave, bolsa, paquete"></label>
+  <div class="row"><label>Quién lo deja<input id="c-deja" name="deja" required maxlength="80" autocomplete="off" autocapitalize="words"></label>
+  <label>Quién lo retira<input id="c-ret" name="para" required maxlength="80" autocomplete="off" autocapitalize="words"></label>
+  <label>Departamento (si corresponde)<input id="c-dep" name="depto" maxlength="20" inputmode="numeric" autocomplete="off"></label>
+  <label>Dónde queda guardado<select id="c-lug" name="lugar">${LUGENC.map((x) => `<option>${x}</option>`).join("")}</select></label>
+  <label>Fecha de retiro (opcional)<input type="date" id="c-fec" name="fec" min="${ymd(n)}"></label></div>
+  <label>Observación<input id="c-obs" name="obs" maxlength="200" placeholder="Frágil, sobre cerrado…"></label>
+  <button class="pk">Registrar encargo</button></form>
+  <h2>Por entregar (${pen.length})</h2>
+  ${pen.map((x) => { const d = Math.floor((n - x.in) / D), ve = x.fec && x.fec < ymd(n); return `<div class="card"><b>${esc(x.que)}</b> para <b>${esc(x.para)}</b> ${x.loc === FRIO ? '<span class="badge">Refrigerado</span> ' : ""}<span class="badge ${ve || d >= lim || (x.loc === FRIO && d) ? "y" : ""}">${d === 0 ? "Hoy" : pl(d, "día", "días")}</span><br><small>Dejó ${esc(x.deja)}${x.dep ? " · " + esc(llDep(x.dep)) : ""} · ${esc(x.loc)}<br>Recibió ${esc(x.by)} el ${dt(x.in)}${x.fec ? " · retiro previsto: " + fdate(x.fec) : ""}${x.obs ? "<br>" + esc(x.obs) : ""}</small>
+  <form class="ence ret" data-id="${x.id}"><input name="who" id="ce-${x.id}" aria-label="Quién retira" required maxlength="80" value="${esc(x.para)}"><button>Entregado</button></form></div>`; }).join("") || '<p class="mut">No hay encargos pendientes.</p>'}
+  <h2>Entregados</h2>${ya.length ? `<details class="card fila"><summary><span><b>${pl(ya.length, "encargo entregado", "encargos entregados")}</b><small>Últimos 30 días</small></span></summary>${ya.map((x) => `<p class="linea"><b>${esc(x.que)}</b>${x.dep ? " · " + esc(llDep(x.dep)) : ""}<br><small>Dejó ${esc(x.deja)} el ${dt(x.in)}<br>Retiró ${esc(x.who)} el ${dt(x.out)} · entregó ${esc(x.outBy)}</small></p>`).join("")}</details>` : '<p class="mut">Sin entregas.</p>'}`;
+},
+llav() {
+  if (!S.llaves) return '<h2>Llaves</h2><p class="mut">Para usar esta función, ejecute la actualización 10 en Supabase.</p>';
+  const u = me(), boss = isBoss(u), K = llaves(), G = llGrupos(K), pre = llAb(), ext = llAb(true), n = now(), lim = S.rules.llavDays || 1, tot = K.reduce((a, k) => a + llHay(k), 0), cu = revUlt(), fa = revFaltan(), sum = (l) => l.reduce((a, m) => a + m.cant, 0);
+  const inv = boss ? `<h2>Agregar llaves al inventario</h2><form id="f-llinv" class="card"><label>Torre o espacio<input id="li-g" name="grupo" required maxlength="60" autocomplete="off" placeholder="Ej.: Torre A, Espacios comunes"></label>
+  <b style="font-size:14px">Forma de control</b><div class="opts" id="li-mod"><label><input type="radio" name="modo" id="li-d" value="d" checked> Detallar cada llave</label><label><input type="radio" name="modo" id="li-t" value="t"> Solo el total</label></div>
+  <div id="li-uno" style="margin-top:12px"><label>Llaves (una por línea)<textarea id="li-n" name="nombres" required placeholder="Caldera&#10;Piscina&#10;Quincho"></textarea></label></div>
+  <div id="li-tot" style="margin-top:12px" hidden><label>Total de llaves<input type="number" id="li-c" name="cant" min="1" max="999" required disabled></label></div>
+  <button class="pk">Agregar al inventario</button></form>` : "";
+  if (!K.length) return `<h2>Llaves</h2><p class="mut">${boss ? "Aún no hay llaves registradas. Agregue las de cada torre o espacio." : "La jefatura aún no ha registrado el inventario de llaves."}</p>${inv}`;
+  const op = G.map(([g, l]) => { const x = l.filter((k) => llHay(k) > 0); return x.length ? `<optgroup label="${esc(g)}">${x.map((k) => `<option value="${k.id}">${k.n ? esc(k.n) : "Otra llave de " + esc(g)}</option>`).join("")}</optgroup>` : ""; }).join("");
+  const mov = (m) => { const d = Math.floor((n - m.ts) / D); return `<div class="card ${m.ext ? "al r" : ""}"><div class="item"><div><b>${esc(llMovNom(m))}</b> ${m.ext ? '<span class="badge r">Extraviada</span>' : `<span class="badge ${d >= lim ? "y" : ""}">${d < 1 ? fmtH((n - m.ts) / H) : pl(d, "día", "días")}</span>`}<br>${m.ext ? "" : `${esc(m.who)}${m.dep ? " · " + esc(llDep(m.dep)) : ""}<br>`}<small>${m.ext ? "Registró" : "Entregó"} ${esc(m.by)} el ${dt(m.ts)}${m.nota ? "<br>" + esc(m.nota) : ""}</small></div></div>
+  <div class="btns" style="margin-top:10px"><button type="button" class="${m.ext ? "ghost" : ""}" data-a="llfin" data-id="${m.id}">${m.ext ? "Encontrada o repuesta" : "Registrar devolución"}</button>${m.ext ? "" : `<button type="button" class="ghost" data-a="llper" data-id="${m.id}">Extraviada</button>`}</div></div>`; };
+  const H2 = S.llmov.filter((m) => m.end && llav(m.key)).sort((a, b) => b.end - a.end).slice(0, 40), RV = [...S.revs].reverse().filter((x) => x.det.some((i) => i.t === "l")).slice(0, 20), rc = revCampos();
+  return `<h2>Llaves</h2><div class="big"><div><b>${tot}</b>En conserjería</div><div><b>${sum(pre)}</b>En préstamo</div><div class="${ext.length ? "hot" : ""}"><b>${sum(ext)}</b>${sum(ext) === 1 ? "Extraviada" : "Extraviadas"}</div></div>
+  ${fa.length ? `<div class="card al r" style="margin-top:12px"><b>No se encontró en la última revisión</b><br>${esc(fa.join(", "))}<br><small>${dt(cu.ts)} · ${esc(cu.by)}</small></div>` : ""}
+  <h2>En préstamo (${pre.length})</h2>${pre.map(mov).join("") || '<p class="mut">No hay llaves en préstamo.</p>'}${ext.length ? `<h2>Extraviadas (${ext.length})</h2>${ext.map(mov).join("")}` : ""}
+  <h2>Registrar salida de una llave</h2><div class="seg" style="margin:0 0 12px">${[["", "Préstamo"], ["1", "Extravío"]].map(([k, t]) => `<button type="button" data-a="lltipo" data-v="${k}" aria-current="${llExt === !!k}">${t}</button>`).join("")}</div>
+  <form id="f-llmov" class="card"><label>Llave<select id="lm-key" name="key" required><option value="">Seleccione una llave</option>${op}</select></label>
+  <div id="lm-tot" class="row" hidden><label>Identificación de la llave<input id="lm-cual" name="cual" required disabled maxlength="80" autocomplete="off" placeholder="Ej.: copia depto. 304"></label><label>Cantidad<input type="number" id="lm-cant" name="cant" min="1" value="1" required disabled></label></div>
+  ${llExt ? `<label>Qué ocurrió<textarea id="lm-que" name="nota" required maxlength="300"></textarea></label>` : `<div class="row"><label>Quién la recibe<input id="lm-quien" name="quien" required maxlength="80" autocomplete="off" autocapitalize="words"></label><label>Departamento, empresa o área<input id="lm-dep" name="depto" required maxlength="60" autocomplete="off"></label></div><label>Observación (opcional)<input id="lm-obs" name="nota" maxlength="200"></label>`}
+  <button class="pk">${llExt ? "Registrar extravío" : "Registrar préstamo"}</button></form>
+  <h2>Inventario</h2>${G.map(([g, l]) => { const hay = l.reduce((a, k) => a + llHay(k), 0), to = l.reduce((a, k) => a + k.cant, 0); return `<details class="card fila"><summary><span><b>${esc(g)}</b><small>${hay} de ${to} en conserjería</small></span></summary>${l.map((k) => { const m = k.n && S.llmov.find((x) => x.key === k.id && !x.end), q = boss ? `<button type="button" class="ghost mini" data-a="llq" data-id="${k.id}" aria-label="Quitar ${esc(k.n || "el total de " + g)}">Quitar</button>` : "";
+    return k.n ? `<div class="item linea"><span>${esc(k.n)} <span class="badge ${m ? (m.ext ? "r" : "y") : "g"}">${m ? (m.ext ? "Extraviada" : "En préstamo") : "En conserjería"}</span></span>${q}</div>` : `<div class="item linea"><span>Control por total: ${llHay(k)} de ${k.cant}</span>${q}</div>${boss ? `<form class="llct ret" data-id="${k.id}"><input type="number" name="cant" id="lc-${k.id}" min="1" max="999" required aria-label="Total de llaves de ${esc(g)}" value="${k.cant}"><button>Cambiar total</button></form>` : ""}`; }).join("")}</details>`; }).join("")}${inv}
+  <h2>Revisiones</h2><p class="mut" style="margin-top:-4px">Se realizan al registrar el relevo, en Turno.</p><details class="card fila"><summary><span><b>Realizar una revisión ahora</b><small>Fuera del cambio de turno</small></span></summary><form id="f-rev" style="margin-top:12px">${rc}<button class="pk">Guardar revisión</button></form></details>
+  ${RV.length ? `<details class="card fila"><summary><span><b>Revisiones anteriores</b><small>${RV.length === 20 ? "Últimas 20" : pl(RV.length, "revisión", "revisiones")}</small></span></summary>${RV.map((x) => `<p class="linea"><b>${dt(x.ts)}</b> · ${esc(x.by)}${revMal(x).length ? ' <span class="badge r">Con faltantes</span>' : ""}<br><small>${esc(revTxt(x))}</small></p>`).join("")}</details>` : ""}
+  <h2>Historial</h2>${H2.length ? `<details class="card fila"><summary><span><b>${pl(H2.length, "movimiento cerrado", "movimientos cerrados")}</b><small>Últimos 60 días</small></span></summary>${H2.map((m) => `<p class="linea"><b>${esc(llMovNom(m))}</b><br><small>${m.ext ? `Extraviada el ${dt(m.ts)}<br>Encontrada o repuesta el ${dt(m.end)} · ${esc(m.endBy)}` : `${esc(m.who)}${m.dep ? " · " + esc(llDep(m.dep)) : ""} · desde el ${dt(m.ts)}<br>${m.perd ? "No devuelta: extraviada el" : "Devuelta el"} ${dt(m.end)} · ${m.perd ? "registró" : "recibió"} ${esc(m.endBy)}`}</small></p>`).join("")}</details>` : '<p class="mut">Sin movimientos cerrados.</p>'}`;
 },
 nov() {
   const l = [...S.news].sort((a, b) => b.ts - a.ts).slice(0, 30);
@@ -746,6 +911,9 @@ inf() {
   ${activa("est") ? `<h2>Estacionamientos de visita</h2>${I.park.length ? `<details class="card fila"><summary><span><b>${pl(I.park.length, "vehículo de visita", "vehículos de visita")}</b><small>Toque para ver patentes y horarios</small></span></summary><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto.</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Permanece dentro"}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin vehículos de visita este día.</p>'}` : ""}
   ${activa("vis") ? `<h2>Visitas y externos</h2>${I.vis.length ? `<details class="card fila"><summary><span><b>${pl(I.vis.length, "persona registrada", "personas registradas")}</b><small>Toque para ver nombres y horarios</small></span></summary><table class="stack"><thead><tr><th>Entrada</th><th>Nombre</th><th>Viene a</th><th>RUT o pasaporte</th><th>Registró</th></tr></thead><tbody>${I.vis.map((v) => `<tr><td>${hm(v.in)}</td><td><b>${esc(v.name)}</b></td><td>${v.trab ? `${esc(v.trab)} en ${esc(v.depto)}<br><small>${v.out ? "Salió " + dt(v.out) : "Sin salida marcada"}</small>` : "Depto. " + esc(v.depto)}</td><td>${esc(v.rut || "—")}</td><td>${esc(v.by)}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin registros este día.</p>'}` : ""}
   ${activa("paq") ? `<h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto. ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto. ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}` : ""}
+  ${activa("enc") ? `<h2>Encargos</h2>${I.encs.map((x) => `<div class="card"><b>${esc(x.que)}</b> para ${esc(x.para)}${x.dep ? " · " + esc(llDep(x.dep)) : ""} ${x.out ? "" : '<span class="badge y">Por entregar</span>'}<br><small>Dejó ${esc(x.deja)} el ${dt(x.in)} · ${esc(x.loc)}${x.out ? `<br>Retiró ${esc(x.who)} el ${dt(x.out)} · entregó ${esc(x.outBy)}` : ""}</small></div>`).join("") || '<p class="mut">Sin movimiento.</p>'}` : ""}
+  ${activa("llav") ? `<h2>Llaves</h2>${I.lmov.map((m) => `<div class="card"><b>${esc(llMovNom(m))}</b> ${m.ext ? `<span class="badge ${m.end ? "" : "r"}">${m.end ? "Encontrada o repuesta" : "Extraviada"}</span>` : m.end ? "" : '<span class="badge y">En préstamo</span>'}<br><small>${m.ext ? "Extravío registrado" : `Prestada a ${esc(m.who)}${m.dep ? " · " + esc(llDep(m.dep)) : ""}`} el ${dt(m.ts)} · ${esc(m.by)}${m.end ? `<br>${m.ext ? "Resuelto" : m.perd ? "No devuelta" : "Devuelta"} el ${dt(m.end)} · ${esc(m.endBy)}` : ""}</small></div>`).join("") || '<p class="mut">Sin préstamos ni extravíos este día.</p>'}` : ""}
+  ${I.revs.length ? `<h2>Revisiones del cambio de turno</h2>${I.revs.map((x) => `<div class="card ${revMal(x).length ? "al r" : ""}"><b>${hm(x.ts)}</b> · ${esc(x.by)}<br>${esc(revTxt(x))}</div>`).join("")}` : ""}
   ${activa("rec") ? `<h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}` : ""}
   ${activa("per") ? `<h2>Reportes del personal</h2>${I.reps.map(repFila).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}` : ""}
   ${activa("est") ? `<h2>Registros de estacionamientos de visita</h2>${I.rondas.map((r) => rondaFila(r)).join("") || '<p class="mut">Sin registros este día.</p>'}` : ""}
@@ -853,6 +1021,10 @@ function infText(d) {
   if (activa("est")) { L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto. ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}${v.metodo ? " (" + v.metodo + ")" : ""}`)); }
   if (activa("vis")) { L.push("", `VISITAS A PIE: ${I.vis.filter((v) => !v.trab).length} (detalle disponible en Relevo)`, "", "TRABAJOS EXTERNOS"); I.vis.filter((v) => v.trab).forEach((v) => L.push("- " + trabTxt(v))); }
   if (activa("paq")) { L.push("", "ENCOMIENDAS"); I.pkgs.forEach((p) => { if (p.in && ymd(p.in) === d) L.push(`- Recibida: depto. ${p.depto}, ${p.empresa}, ${p.loc}`); if (p.out && ymd(p.out) === d) L.push(`- Entregada: depto. ${p.depto}, retiró ${p.who}`); }); }
+  const ese = (t) => t && ymd(t) === d;
+  if (activa("enc")) { L.push("", "ENCARGOS"); I.encs.forEach((x) => { if (ese(x.in)) L.push(`- ${hm(x.in)} recibido: ${encNom(x)}, ${x.loc}`); if (ese(x.out)) L.push(`- ${hm(x.out)} entregado: ${encNom(x)}`); }); }
+  if (activa("llav")) { L.push("", "LLAVES"); I.lmov.forEach((m) => { if (ese(m.ts)) L.push(`- ${hm(m.ts)} ${m.ext ? "extravío" : "préstamo"}: ${llMovNom(m)}${m.dep ? ", " + llDep(m.dep) : ""}`); if (ese(m.end) && !m.perd) L.push(`- ${hm(m.end)} ${m.ext ? "encontrada o repuesta" : "devolución"}: ${llMovNom(m)}`); }); }
+  if (I.revs.length) { L.push("", "REVISIONES DEL CAMBIO DE TURNO"); I.revs.forEach((x) => L.push(`- ${hm(x.ts)} ${revTxt(x)}`)); }
   if (activa("per")) { L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(r.empresa || r.lugar ? `- ${r.name} (${r.empresa || "externo"}), trabajo externo${r.lugar ? " en " + r.lugar : ""}: ${r.extra}${r.obs ? ". Pendiente: " + r.obs : ""}` : `- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`)); }
   if (activa("est")) { L.push("", "REGISTROS DE ESTACIONAMIENTOS DE VISITA"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${pl(r.found.length, "vehículo", "vehículos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`); }); }
   if (activa("perm")) { L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`)); }
@@ -879,7 +1051,7 @@ function chrome() {
 }
 // Lo que alguien escribió y aún no envía se conserva al cambiar de pantalla, al actualizar o si falla el guardado.
 // Vive solo en la memoria: se borra al enviar, al salir o al cerrar la app.
-const BORR = ["f-turno", "f-est", "f-vis", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm", "f-tar"];
+const BORR = ["f-turno", "f-est", "f-vis", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm", "f-tar", "f-enc", "f-llmov", "f-llinv", "f-rev"];
 const campos = () => BORR.flatMap((id) => { const f = $("#main #" + id); return f ? [...f.elements].filter((e) => e.id && e.type !== "file" && e.type !== "submit") : []; });
 const marca = (e) => e.type === "checkbox" || e.type === "radio";
 function guardaBorr() {
@@ -892,6 +1064,7 @@ function poneBorr() {
   campos().forEach((e) => { if (e.id in borr) { if (marca(e)) e.checked = borr[e.id]; else e.value = borr[e.id]; if (e.id === "e-hora" || e.id === "v-hora") e.dataset.t = "1"; } });
   if ($("#e-pat")) { $("#e-warn").innerHTML = plateCheck($("#e-pat").value); spotMsg(); }
   document.querySelectorAll("#main [data-ph]").forEach((i) => verPend(i.dataset.ph));
+  llSync(); document.querySelectorAll("#main [data-rt]").forEach(revTotal);
 }
 function limpia(f) { f.reset(); f.querySelectorAll("[data-ph]").forEach((i) => { pend[i.dataset.ph] = []; }); }
 function render() {
@@ -991,9 +1164,40 @@ async function onSubmit(e) {
     return act(() => guardaFicha(f.dataset.id, { cumple: x.d ? x.m + "-" + x.d : null }), x.d ? "Cumpleaños guardado" : "Cumpleaños quitado");
   }
   if (f.classList.contains("pwdf")) return act(() => fn({ accion: "clave", id: f.dataset.id, clave: x.clave }), "Clave cambiada");
+  if (f.classList.contains("plz")) return act(() => reglas({ [PLAZO[f.dataset.k][0]]: Math.min(60, Math.max(1, parseInt(x.dias) || 1)) }), "Cambios guardados");
+  if (f.classList.contains("ence")) {
+    const e = S.encargos.find((y) => y.id === f.dataset.id), w = x.who.trim(), lim = (t) => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, ""); if (!e || !w) return;
+    if (lim(w) !== lim(e.para) && !confirm(`El encargo está registrado para ${e.para}. ¿Entregar a ${w}?`)) return;
+    return act(() => q(sb.from("encargos").update({ entrega: iso(now()), entregado_a: w, entrega_por: cur }).eq("id", e.id).is("entrega", null)), "Encargo entregado");
+  }
+  if (f.classList.contains("llct")) {
+    const k = llav(f.dataset.id), c = parseInt(x.cant), fu = k.cant - llHay(k); if (c < fu) { toast(`No puede ser menor que ${fu}: son las llaves en préstamo o extraviadas.`); return; }
+    return act(() => q(sb.from("llaves").update({ cantidad: c }).eq("id", k.id)), "Total actualizado");
+  }
   if (f.classList.contains("ret")) return act(() => q(sb.from("encomiendas").update({ retiro: iso(now()), retira: x.who }).eq("id", f.dataset.id)), "Encomienda entregada");
   switch (f.id) {
-    case "f-turno": return act(() => nuevo("turnos", { recibe: x.recibe, entrega: x.entrega, guardias: x.guards, equipos: x.equipos, obs: x.obs }), "Relevo guardado");
+    case "f-turno": {
+      let det = null;
+      if (f.querySelector(".rev")) { det = revLee(f); if (det === false) return; if (!det && !confirm("No se marcó la revisión de llaves o encargos. ¿Guardar el relevo de todas formas?")) return; }
+      return act(async () => { const t = await nuevo("turnos", { recibe: x.recibe, entrega: x.entrega, guardias: x.guards, equipos: x.equipos, obs: x.obs }); if (det) await nuevo("revisiones", { turno: t, detalle: det }); }, det ? "Relevo y revisión guardados" : "Relevo guardado");
+    }
+    case "f-rev": { const det = revLee(f); if (!det) { if (det === null) toast("Marque lo que se encuentra en conserjería"); return; } return act(() => nuevo("revisiones", { detalle: det }), "Revisión guardada"); }
+    case "f-enc": {
+      const t = (k) => (x[k] || "").trim(); if (!t("que") || !t("deja") || !t("para")) { toast("Indique el objeto, quién lo deja y quién lo retira"); return; }
+      return act(() => nuevo("encargos", { que: t("que"), deja: t("deja"), para: t("para"), depto: t("depto") || null, lugar: x.lugar, retira_el: x.fec || null, obs: t("obs") || null }), "Encargo registrado");
+    }
+    case "f-llmov": {
+      const k = llav(x.key), t = (c) => (x[c] || "").trim(), c = k && !k.n ? parseInt(x.cant) || 1 : 1; if (!k) return;
+      if (llHay(k) < c) { toast(k.n ? "Esa llave no está en conserjería" : `Solo hay ${llHay(k)} en conserjería`); return; }
+      return act(async () => { await nuevo("llaves_mov", { llave: k.id, tipo: llExt ? "extravio" : "prestamo", cantidad: c, cual: t("cual") || null, quien: t("quien") || null, depto: t("depto") || null, nota: t("nota") || null }); llExt = false; }, llExt ? "Extravío registrado. La jefatura lo ve en Alertas." : `Préstamo registrado a ${t("quien")}`);
+    }
+    case "f-llinv": {
+      const g = x.grupo.trim(), ya = llaves().filter((k) => k.g.toLowerCase() === g.toLowerCase()), gr = ya.length ? ya[0].g : g, total = x.modo === "t"; if (!g) return;
+      if (total && ya.some((k) => !k.n)) { toast(`${gr} ya tiene un total. Modifíquelo en Inventario.`); return; }
+      const no = total ? [] : x.nombres.split("\n").map((n) => n.trim().slice(0, 80)).filter((n, i, l) => n && l.findIndex((o) => o.toLowerCase() === n.toLowerCase()) === i && !ya.some((k) => k.n.toLowerCase() === n.toLowerCase()));
+      if (!total && !no.length) { toast("Esas llaves ya están en el inventario"); return; }
+      return act(() => nuevos("llaves", total ? [{ grupo: gr, nombre: null, cantidad: parseInt(x.cant) }] : no.map((n) => ({ grupo: gr, nombre: n, cantidad: 1 }))), total ? `Total de ${gr} agregado` : `${pl(no.length, "llave agregada", "llaves agregadas")} a ${gr}`);
+    }
     case "f-ritem": {
       const sp = normSpot(x.spot), pl = x.plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
       if (!S.spots.includes(sp)) { toast(`El estacionamiento ${sp} no existe`); return; }
@@ -1051,7 +1255,7 @@ async function onClick(e) {
   if (b.closest("#mas")) $("#mas").open = false;
   if (a === "sug") { pickSug(b); return; }
   if (a === "install") { if (instalar) { instalar.prompt(); await instalar.userChoice; instalar = null; render(); } return; }
-  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; visTrab = false; $("#main").innerHTML = ""; borr = {}; envios = {}; Object.keys(pend).forEach((k) => delete pend[k]); render(); return; }
+  if (a === "logout") { await sb.auth.signOut(); cur = null; S = null; ronda = null; estVista = "llegadas"; visTrab = llExt = false; $("#main").innerHTML = ""; borr = {}; envios = {}; Object.keys(pend).forEach((k) => delete pend[k]); render(); return; }
   if (a === "tab") { if (b.dataset.t === "ayuda" && tab !== "ayuda") ayDe = tab; tab = b.dataset.t; if (tab === "rondas") rondaVer = null; scrollTo(0, 0); render(); return; }
   if (a === "big") { big = !big; try { localStorage.setItem("bitacora-big", big ? "1" : ""); } catch (er) {} render(); return; }
   if (a === "fl") { flDias = +b.dataset.v; render(); return; }
@@ -1107,6 +1311,22 @@ async function onClick(e) {
     case "tok": return act(() => respTarea(id, "hecha"), "Tarea marcada como realizada");
     case "tre": return act(() => respTarea(id, "pendiente"), "La tarea volvió a pendiente");
     case "tdel": if (!confirm("¿Borrar esta tarea? Dejará de mostrarse a la persona responsable.")) return; return act(() => q(sb.from("tareas").delete().eq("id", id)), "Tarea borrada");
+    case "rvtodo": b.closest("form").querySelectorAll(".rev input").forEach((i) => { if (i.type === "checkbox") i.checked = true; else { i.value = llHay(llav(i.dataset.rt)); revTotal(i); } }); return;
+    case "rvall": { const g = b.closest(".rev"), c = [...g.querySelectorAll("input[type=checkbox]")], on = !c.every((i) => i.checked); c.forEach((i) => { i.checked = on; }); return; }
+    case "lltipo": llExt = !!b.dataset.v; render(); return;
+    case "llfin": { const m = S.llmov.find((x) => x.id === id); return act(() => q(sb.from("llaves_mov").update({ cierre: iso(now()), cierre_por: cur }).eq("id", id).is("cierre", null)), m.ext ? "Llave disponible nuevamente" : "Devolución registrada"); }
+    case "llper": {
+      const m = S.llmov.find((x) => x.id === id); if (!confirm(`¿Registrar como extraviada: ${llMovNom(m)}? Quedará como alerta para la jefatura.`)) return;
+      return act(async () => {
+        await nuevo("llaves_mov", { llave: m.key, tipo: "extravio", cantidad: m.cant, cual: m.cual || null, depto: m.dep || null, nota: `Estaba en préstamo a ${m.who} desde el ${dt(m.ts)}.` }, "ext-" + id);
+        await q(sb.from("llaves_mov").update({ cierre: iso(now()), cierre_por: cur, perdida: true }).eq("id", id).is("cierre", null));
+      }, "Extravío registrado. La jefatura lo ve en Alertas.");
+    }
+    case "llq": {
+      const k = llav(id), nom = k.n ? `${k.n} (${k.g})` : `el total de ${k.g}`; if (llAb().some((m) => m.key === id)) { toast("Está en préstamo. Registre la devolución antes de quitarla."); return; }
+      if (!confirm(`¿Quitar ${nom} del inventario? Su historial se conserva.`)) return;
+      return act(() => q(sb.from("llaves").update({ activa: false }).eq("id", id)), "Quitada del inventario");
+    }
     case "vtipo": visTrab = !!b.dataset.v; render(); return;
     case "visout": return act(() => q(sb.from("visitas").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
     case "nclose": return act(() => q(sb.from("novedades").update({ abierta: false }).eq("id", id)), "Novedad cerrada");
@@ -1141,6 +1361,7 @@ function onInput(e) {
   suggest(t);
   if (t.id === "e-hora" || t.id === "v-hora") t.dataset.t = "1";
   if (t.id === "e-spot") spotMsg();
+  if (t.dataset.rt) revTotal(t);
   if (t.id === "rd-spot") rondaHint();
   if (t.id === "rd-pat") t.value = t.value.toUpperCase();
   if (t.id === "rd-obs" && ronda) { ronda.obs = t.value; guardaRonda(); }
@@ -1160,6 +1381,7 @@ function onInput(e) {
 async function onChange(e) {
   const t = e.target;
   if (t.id === "l-ver") { $("#l-pass").type = t.checked ? "text" : "password"; return; }
+  if (t.id === "lm-key" || t.name === "modo") { llSync(); return; }
   if (t.name === "role" && t.form) { t.form.querySelectorAll("[data-solo]").forEach((el) => { const off = el.dataset.solo !== t.value; el.hidden = off; el.querySelectorAll("input, select").forEach((c) => { c.disabled = off; }); if (el.matches("input, select")) el.disabled = off; }); return; }
   if (t.dataset.fo) {
     const id = t.dataset.fo, f = t.files && t.files[0]; if (!f) return;

@@ -17,7 +17,7 @@ Aplicación móvil instalable (PWA) que reemplaza el libro de novedades del cond
 | `manifest.webmanifest`, `sw.js`, `icons/` | Permiten instalarla en el celular |
 | `vendor/supabase.js` | Librería para conectarse a Supabase |
 | `supabase/01-esquema.sql` | Crea las tablas y las reglas de seguridad |
-| `supabase/actualizacion-6.sql`, `7`, `8` y `9` | Agregan las funciones posteriores. Se ejecutan en orden, una vez cada uno |
+| `supabase/actualizacion-6.sql`, `7`, `8`, `9` y `10` | Agregan las funciones posteriores. Se ejecutan en orden, una vez cada uno |
 | `supabase/02-primer-administrador.sql` | Crea el primer administrador |
 | `supabase/functions/gestionar-usuarios/index.ts` | Permite crear usuarios desde la aplicación |
 
@@ -128,13 +128,16 @@ Cambie el archivo en GitHub (*Add file › Upload files* para reemplazarlo). Los
 
 ## Funciones que se agregan o quitan
 
-En **Funciones**, el administrador define qué utiliza el condominio: vehículos de visita, visitas y personal externo, encomiendas, recados, permisos, tareas, reportes del personal, fotos del equipo y cumpleaños. Al quitar una función, deja de mostrarse para todos y sus registros se conservan. Turno, novedades, alertas, avisos e informe diario están siempre incluidos.
+En **Funciones**, el administrador define qué utiliza el condominio: vehículos de visita, visitas y personal externo, encomiendas, encargos, llaves, recados, permisos, tareas, reportes del personal, fotos del equipo y cumpleaños. Al quitar una función, deja de mostrarse para todos y sus registros se conservan. Turno, novedades, alertas, avisos e informe diario están siempre incluidos.
 
-Las visitas, las fotos y los cumpleaños vienen desactivados, porque contienen datos personales. Requieren `supabase/actualizacion-8.sql`. Las tareas también vienen desactivadas y requieren `supabase/actualizacion-9.sql`.
+Las visitas, las fotos y los cumpleaños vienen desactivados, porque contienen datos personales. Requieren `supabase/actualizacion-8.sql`. Las tareas también vienen desactivadas y requieren `supabase/actualizacion-9.sql`. Las llaves y los encargos requieren `supabase/actualizacion-10.sql`.
 
 - **Visitas y personal externo:** nombre, departamento y hora. Para un trabajo externo (pintura, piscina, gasfitería) se registran la empresa u oficio, el lugar y la hora de salida. El RUT puede ser opcional, obligatorio o no solicitarse. Los registros se eliminan automáticamente a los 30 días, o en el plazo definido.
 - **Fotos y cumpleaños:** cada persona los agrega en **Mi perfil**, de forma voluntaria. Se abre al tocar su nombre, en la parte superior. Del cumpleaños se guardan el día y el mes, sin el año.
 - **Tareas:** la jefatura asigna tareas a una persona o a un equipo, con plazo opcional. El responsable toca **Marcar realizada** o **No se pudo realizar**, y quedan registrados su nombre y la hora. Cada persona también puede crear tareas propias.
+- **Llaves:** la jefatura registra el inventario por torre o espacio. Cada llave puede controlarse por su nombre (caldera, piscina, azotea) o solo por la cantidad total. Conserjería registra los préstamos, las devoluciones y los extravíos.
+- **Encargos (cargo fijo):** objetos que una persona deja en conserjería para que otra los retire, con el lugar donde quedan guardados, incluido el refrigerador.
+- **Revisión del cambio de turno:** quien recibe marca las llaves y los encargos presentes. Lo que falta queda como alerta, y el reporte de turno indica cuántas llaves se entregan y si se usó alguna. Los préstamos cerrados se eliminan al año y los encargos entregados, a los 90 días.
 - **Mi perfil** está siempre incluido: foto, cargo, turno, tiempo en el condominio y tareas pendientes. El administrador registra la fecha de ingreso en **Usuarios**.
 
 ## Permisos por cargo

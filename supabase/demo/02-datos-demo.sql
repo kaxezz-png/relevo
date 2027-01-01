@@ -3,7 +3,7 @@
 -- Al ejecutarlo recarga los datos al momento y deja programada una recarga diaria
 -- a las 6:15 de Chile (5:15 en invierno, porque el reloj de la tarea usa hora UTC).
 -- Se detiene si hay usuarios que no son de la demo. Se puede ejecutar las veces que sea necesario.
--- Necesita actualizacion-8.sql y actualizacion-9.sql (visitas, fichas del equipo y tareas).
+-- Necesita actualizacion-8.sql, actualizacion-9.sql y actualizacion-10.sql (visitas, equipo, tareas, llaves y encargos).
 -- Para desactivar la recarga diaria: select cron.unschedule('recarga-demo');
 
 create extension if not exists pg_cron with schema pg_catalog;
@@ -38,6 +38,9 @@ begin
   delete from public.reportes where true;
   delete from public.recados where true;
   delete from public.novedades where true;
+  delete from public.revisiones where true;
+  delete from public.llaves where true;
+  delete from public.encargos where true;
   delete from public.turnos where true;
   delete from public.rondas where true;
   delete from public.estacionamientos where true;
@@ -52,7 +55,7 @@ begin
       if t < now() then
         insert into public.turnos (ts, recibe, entrega, guardias, equipos, obs, por) values (t,
           gn[(k + 1) % 7 + 1], gn[k % 7 + 1], '2 en conserjería',
-          '2 radios, linterna y llaves completas',
+          '2 radios y linterna',
           (array['Turno sin novedades.', 'Queda pendiente revisar el portón vehicular.', 'Se entregó la bitácora al día.'])[k % 3 + 1],
           g[(k + 1) % 7 + 1]);
         k := k + 1;
@@ -121,6 +124,37 @@ begin
   insert into public.reportes (ts, area, extra, obs, lugar, empresa, por)
     select (hoy - 1 + time '11:30') at time zone tz, 'Trabajo externo', 'Limpieza de filtro y medición de cloro.', 'Falta cloro para la próxima semana.', 'Piscina', empresa, id
     from public.perfiles where usuario = 'piscina';
+
+  -- Llaves: las de torre, espacios comunes y salas técnicas se controlan una por una; las copias de departamentos, por el total.
+  insert into public.llaves (grupo, nombre, cantidad) values ('Copias torre A', null, 24), ('Copias torre B', null, 24),
+    ('Espacios comunes', 'Piscina', 1), ('Espacios comunes', 'Quincho', 1), ('Espacios comunes', 'Gimnasio', 1), ('Espacios comunes', 'Sala multiuso', 1),
+    ('Salas técnicas', 'Caldera', 1), ('Salas técnicas', 'Sala de bombas', 1), ('Salas técnicas', 'Tablero eléctrico', 1),
+    ('Torre A', 'Acceso principal', 1), ('Torre A', 'Ascensor', 1), ('Torre B', 'Acceso de servicio', 1), ('Torre B', 'Azotea', 1);
+  insert into public.llaves_mov (ts, llave, tipo, cual, quien, depto, nota, por, cierre, cierre_por)
+    select x.t, l.id, x.tipo, x.cual, x.quien, x.depto, x.nota, g[x.p], x.c, case when x.c is not null then g[x.q] end from (values
+      (now() - interval '35 minutes', 'Quincho', 'prestamo', null, 'Tomás Vera', '905', null, 7, null::timestamptz, 7),
+      ((hoy - 2 + time '19:10') at time zone tz, 'Copias torre A', 'prestamo', 'Copia depto. 304', 'Carolina Fuentes', '304', 'Olvidó su llave dentro.', 4, null, 4),
+      ((hoy - 3 + time '16:40') at time zone tz, 'Azotea', 'extravio', null, null, null, 'No apareció después de la revisión de la antena.', 6, null, 6),
+      ((hoy - 1 + time '09:45') at time zone tz, 'Sala de bombas', 'prestamo', null, 'Hernán Sotelo', 'Pintor', null, 3, (hoy - 1 + time '17:20') at time zone tz, 5),
+      ((hoy - 2 + time '10:15') at time zone tz, 'Gimnasio', 'prestamo', null, 'Fernanda Olguín', '118', null, 2, (hoy - 2 + time '12:05') at time zone tz, 2)
+    ) x(t, llave, tipo, cual, quien, depto, nota, p, c, q) join public.llaves l on coalesce(l.nombre, l.grupo) = x.llave;
+
+  -- Encargos (cargo fijo): uno refrigerado, uno con varios días y uno ya entregado.
+  insert into public.encargos (ts, que, deja, para, depto, lugar, retira_el, obs, por, entrega, entregado_a, entrega_por) values
+    (now() - interval '2 hours', 'Llave del depto.', 'Lorena Ibáñez', 'Matías Ibáñez', '512', 'Conserjería', hoy, 'Sobre cerrado.', g[7], null, null, null),
+    (now() - interval '70 minutes', 'Torta de cumpleaños', 'Andrea Pizarro', 'Sofía Pizarro', '208', 'Refrigerador', hoy, null, g[7], null, null, null),
+    ((hoy - 3 + time '18:30') at time zone tz, 'Bolsa con ropa', 'Felipe Araya', 'Rosa Araya', '702', 'Bodega', null, 'Bolsa azul.', g[6], null, null, null),
+    ((hoy - 2 + time '11:00') at time zone tz, 'Caja de herramientas', 'Esteban Reyes', 'Iván Contreras', '702', 'Conserjería', null, null, g[2], (hoy - 1 + time '19:20') at time zone tz, 'Iván Contreras', g[6]);
+
+  -- Revisión en cada cambio de turno. En una de ayer faltó una copia de la torre B, que apareció en la siguiente.
+  insert into public.revisiones (ts, turno, por, detalle)
+    select t.ts + interval '4 minutes', t.id, t.por, d.l || coalesce(e.l, '[]') from public.turnos t,
+      lateral (select jsonb_agg(jsonb_build_object('t', 'l', 'id', x.id, 'g', x.grupo, 'n', coalesce(x.nombre, ''), 'e', x.hay,
+          'h', x.hay - case when x.grupo = 'Copias torre B' and (t.ts at time zone tz)::date = hoy - 1 and extract(hour from t.ts at time zone tz) = 14 then 1 else 0 end)
+          order by x.grupo, x.nombre) l
+        from (select l.*, l.cantidad - (select count(*) from public.llaves_mov m where m.llave = l.id and m.ts < t.ts and (m.cierre is null or m.cierre > t.ts))::int hay from public.llaves l) x where x.hay > 0) d,
+      lateral (select jsonb_agg(jsonb_build_object('t', 'e', 'id', c.id, 'n', c.que || ' (depto. ' || c.depto || ')', 'e', 1, 'h', 1)) l
+        from public.encargos c where c.ts < t.ts and (c.entrega is null or c.entrega > t.ts)) e;
 
   -- Tareas: pendientes, una realizada y una no realizada.
   insert into public.tareas (ts, de, para, que, vence, estado, nota, hecha_por, hecha_ts) values
@@ -197,8 +231,8 @@ begin
   insert into public.perfiles (id, usuario, nombre, rol, empresa, vence) values (uid, 'piscina', 'Andrés Olate', 'externo', 'Piscinas Sur', current_date + 60);
 end $$;
 
--- La demo muestra las visitas, las tareas, las fotos y los cumpleaños. Los cambios posteriores en Funciones se conservan.
-update public.config set reglas = reglas || jsonb_build_object('mod', coalesce(reglas->'mod', '{}') || '{"vis": true, "foto": true, "cumple": true, "tar": true}') where id = 1;
+-- La demo muestra las visitas, las tareas, las llaves, los encargos, las fotos y los cumpleaños. Los cambios posteriores en Funciones se conservan.
+update public.config set reglas = reglas || jsonb_build_object('mod', coalesce(reglas->'mod', '{}') || '{"vis": true, "foto": true, "cumple": true, "tar": true, "llav": true, "enc": true}') where id = 1;
 
 select demo.recargar();
 select cron.schedule('recarga-demo', '15 9 * * *', 'select demo.recargar()');
@@ -210,4 +244,6 @@ union all select 'avisos', count(*) from public.avisos
 union all select 'permisos', count(*) from public.permisos
 union all select 'vehículos de visita', count(*) from public.estacionamientos
 union all select 'encomiendas', count(*) from public.encomiendas
+union all select 'llaves', count(*) from public.llaves
+union all select 'encargos', count(*) from public.encargos
 union all select 'recarga diaria activa', count(*) from cron.job where jobname = 'recarga-demo' and active;
