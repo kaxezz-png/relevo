@@ -3,6 +3,7 @@
 -- Al ejecutarlo recarga los datos al momento y deja programada una recarga diaria
 -- a las 6:15 de Chile (5:15 en invierno, porque el reloj de la tarea usa hora UTC).
 -- Se detiene si hay usuarios que no son de la demo. Se puede ejecutar las veces que quieras.
+-- Necesita actualizacion-8.sql (visitas a pie y fichas del equipo).
 -- Para apagar la recarga diaria: select cron.unschedule('recarga-demo');
 
 create extension if not exists pg_cron with schema pg_catalog;
@@ -41,6 +42,7 @@ begin
   delete from public.rondas where true;
   delete from public.estacionamientos where true;
   delete from public.encomiendas where true;
+  delete from public.visitas where true;
 
   -- Libro de turno: 3 cambios al día (06:00, 14:00, 22:00)
   k := 0;
@@ -102,6 +104,19 @@ begin
     ('203', 'Blue Express', 'Bodega bicicletero', 'Alfombra enrollada.', (hoy - 2 + time '12:10') at time zone tz, (hoy - 1 + time '19:45') at time zone tz, 'Paula Rivas', g[6]),
     ('905', 'Chilexpress', 'Bodega bicicletero', 'Bicicleta en caja.', (hoy - 1 + time '11:30') at time zone tz, (hoy - 1 + time '20:30') at time zone tz, 'Tomás Vera', g[7]);
 
+  -- Visitas a pie, con nombres inventados. Sin RUT, para no usar por error el de una persona real.
+  insert into public.visitas (entrada, nombre, depto, por)
+    select x.t, x.n, x.d, g[x.p] from (values
+      ((hoy - 2 + time '11:20') at time zone tz, 'Marisol Tapia', '304', 2), ((hoy - 2 + time '19:45') at time zone tz, 'Iván Contreras', '702', 4),
+      ((hoy - 1 + time '10:05') at time zone tz, 'Marisol Tapia', '304', 3), ((hoy - 1 + time '16:30') at time zone tz, 'Fernanda Olguín', '118', 5),
+      ((hoy - 1 + time '20:15') at time zone tz, 'Joaquín Saavedra', '905', 6), (now() - interval '90 minutes', 'Elena Cáceres', '512', 7),
+      (now() - interval '25 minutes', 'Bastián Muñiz', '208', 7)) x(t, n, d, p);
+
+  -- Cumpleaños inventados: uno hoy, otro en 4 días y el resto durante el año. Las fotos que se suban se mantienen.
+  insert into public.fichas (usuario, cumple) select p.id, to_char(hoy + case p.usuario when 'aseo2' then 0 when 'guardia3' then 4 else 20 + 19 * n::int end, 'MM-DD')
+    from (select id, usuario, row_number() over (order by usuario) n from public.perfiles where rol::text <> 'admin') p
+    on conflict (usuario) do update set cumple = excluded.cumple;
+
   -- Reportes de aseo y jardinería
   for d in reverse 3..1 loop
     for k in 1..6 loop
@@ -144,6 +159,9 @@ begin
     (now() - interval '4 hours', g[2], 'Salir antes del turno', hoy + 3, null, '20:00', 'Reunión de apoderados.', 'pendiente', null, null, null);
 end $$;
 revoke all on function demo.recargar() from public;
+
+-- La demo muestra las visitas a pie, las fotos y los cumpleaños. Lo que cambies después en Funciones se respeta.
+update public.config set reglas = reglas || jsonb_build_object('mod', coalesce(reglas->'mod', '{}') || '{"vis": true, "foto": true, "cumple": true}') where id = 1;
 
 select demo.recargar();
 select cron.schedule('recarga-demo', '15 9 * * *', 'select demo.recargar()');

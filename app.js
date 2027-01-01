@@ -22,13 +22,32 @@ const fdate = (s) => new Date(dateMs(s)).toLocaleDateString("es-CL", { weekday: 
 
 const ROLES = { admin: "Administrador", jefatura: "Jefatura", conserje: "Conserje", guardia: "Guardia", personal: "Personal de áreas", externo: "Personal externo" };
 const TABS = {
-  guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"], ["ayuda", "Ayuda"]],
-  personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"], ["ayuda", "Ayuda"]],
+  guardia: [["inicio", "Inicio"], ["turno", "Turno"], ["nov", "Novedades"], ["al", "Alertas"], ["avisos", "Avisos y mensajes"], ["est", "Estacionamientos"], ["vis", "Visitas a pie"], ["paq", "Encomiendas"], ["rec", "Recados"], ["perm", "Permisos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
+  personal: [["inicio", "Inicio"], ["rep", "Mi reporte"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["hist", "Mis envíos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
   externo: [["inicio", "Inicio"], ["trab", "Reportar trabajo"], ["hist", "Mis envíos"], ["ayuda", "Ayuda"]],
-  jefatura: [["inicio", "Inicio"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"], ["ayuda", "Ayuda"]],
-  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["ayuda", "Ayuda"]]
+  jefatura: [["inicio", "Inicio"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["per", "Reportes del personal"], ["avisos", "Avisos y mensajes"], ["rondas", "Flujo de estacionamientos"], ["eq", "Equipo"], ["ayuda", "Ayuda"]],
+  admin: [["inicio", "Inicio"], ["usr", "Usuarios"], ["reg", "Reglas"], ["fun", "Funciones"], ["avisos", "Avisos y mensajes"], ["perm", "Permisos"], ["al", "Alertas"], ["inf", "Informe diario"], ["rondas", "Flujo de estacionamientos"], ["per", "Reportes del personal"], ["turno", "Turno"], ["est", "Estacionamientos"], ["vis", "Visitas a pie"], ["paq", "Encomiendas"], ["nov", "Novedades"], ["rec", "Recados"], ["eq", "Equipo"], ["ayuda", "Ayuda"]]
 };
 TABS.conserje = TABS.guardia;
+// Funciones que el administrador agrega o quita en cada condominio: [clave, nombre, para qué sirve, pantallas].
+// Turno, novedades, alertas, avisos e informe diario están siempre.
+const MODS = [
+  ["est", "Autos de visita", "Patentes, estacionamientos, registros y gráfico de autos.", ["est", "rondas"]],
+  ["vis", "Visitas a pie", "Nombre, depto y hora de quien llega caminando.", ["vis"]],
+  ["paq", "Encomiendas", "Paquetes que se guardan en conserjería o bodega.", ["paq"]],
+  ["rec", "Recados", "Mensajes para residentes o proveedores.", ["rec"]],
+  ["perm", "Permisos", "El equipo pide días libres y la jefatura responde.", ["perm"]],
+  ["per", "Reportes del personal", "Aseo, jardinería, otras áreas y trabajadores externos.", ["per", "rep", "trab", "hist"]],
+  ["foto", "Fotos del equipo", "La cara de cada persona junto a su nombre.", []],
+  ["cumple", "Cumpleaños", "Avisa en Inicio quién está de cumpleaños hoy.", []]
+];
+const MODDE = Object.fromEntries(MODS.flatMap(([k, , , l]) => l.map((t) => [t, k])));
+const RUTS = { opcional: "Opcional", si: "Obligatorio", no: "No se pide" };
+// Si no se ha elegido nada, están todas menos estas, que guardan datos personales.
+const APAGADAS = ["vis", "foto", "cumple"];
+const activa = (k, r = S.rules) => { const m = r.mod || {}; return k in m ? !!m[k] : !APAGADAS.includes(k); };
+const conFichas = (r) => activa("foto", r) || activa("cumple", r);
+const tabsDe = (u) => TABS[u.role].filter(([k]) => (k === "eq" ? conFichas() : !MODDE[k] || activa(MODDE[k])));
 // Botones de la barra de abajo en el celular. El resto se abre desde Inicio.
 const BARRA = { guardia: ["inicio", "turno", "nov", "al"], conserje: ["inicio", "turno", "nov", "al"], personal: ["inicio", "rep", "avisos", "perm"], externo: ["inicio", "trab", "hist"], jefatura: ["inicio", "perm", "al", "inf"], admin: ["inicio", "usr", "perm", "al"] };
 const CORTO = { avisos: "Avisos", inf: "Informe", trab: "Reportar" };
@@ -36,10 +55,11 @@ const EN_INICIO = { est: "Autos de visita", rondas: "Flujo de autos" };
 const ICO = { inicio: "M3 11 12 4l9 7v9h-6v-6H9v6H3z", turno: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2", nov: "M5 3h10l4 4v14H5zM9 11h6M9 15h6", al: "M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 22h4", avisos: "M4 5h16v11H10l-5 4v-4H4z",
   est: "M4 17v-5l2-6h12l2 6v5zM4 12h16M7 17v2M17 17v2", ronda: "M3 7h18v10H3zM7 12h10", paq: "M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8", rec: "M6 3h12v18l-6-4-6 4z", perm: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5", rep: "M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7",
   hist: "M4 4h16v5H4zM6 9v11h12V9M10 13h4", inf: "M4 20h16M7 16v-5M12 16V6M17 16v-8", per: "M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6", reg: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" };
-ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
+ICO.vis = "M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 8v7M7.5 12.5l4.5-2.5 4.5 2.5M9 21l3-6 3 6"; ICO.fun = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7";
+ICO.ayuda = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.9v.1"; ICO.eq = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"; ICO.trab = ICO.rep; ICO.usr = ICO.per; ICO.rondas = ICO.est;
 const ico = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
-const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste", ayuda: "Cómo se usa y qué hacer si falla" };
-const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Lo que sigue pendiente", inf: "Resumen del día, listo para copiar", per: "Lo que hizo cada persona", avisos: "Enviar y leer mensajes", rondas: "Qué días y a qué hora llegan", usr: "Crear y desactivar usuarios", reg: "Plazos, tareas y estacionamientos" };
+const DESC = { turno: "Recibir o entregar el turno", est: "Registrar llegada y salida", vis: "Anotar quién llega y a qué depto", paq: "Recibir y entregar paquetes", nov: "Anotar lo que pasó", rec: "Dejar o entregar recados", avisos: "Mensajes de jefatura", perm: "Pedir un día libre o permiso", al: "Cosas por revisar", rep: "Contar lo que hice hoy", hist: "Mis reportes enviados", trab: "Contar qué trabajo hiciste", eq: "Quién es quién y tu ficha", ayuda: "Cómo se usa y qué hacer si falla" };
+const DESCJ = { perm: "Aprobar o rechazar solicitudes", al: "Lo que sigue pendiente", inf: "Resumen del día, listo para copiar", per: "Lo que hizo cada persona", avisos: "Enviar y leer mensajes", rondas: "Qué días y a qué hora llegan", usr: "Agregar o quitar personas", reg: "Plazos, tareas y estacionamientos", fun: "Agregar o quitar partes de la app" };
 const PTIPOS = ["Día libre", "Salir antes del turno", "Llegar más tarde", "Cambio de turno", "Hora médica", "Trámite personal", "Otro"];
 const ST = { pendiente: ["y", "Esperando respuesta"], aprobado: ["g", "Aprobado"], rechazado: ["r", "Rechazado"] };
 const EMPRESAS = ["Chilexpress", "Starken", "Correos de Chile", "Mercado Libre", "Blue Express", "Otra"];
@@ -91,13 +111,14 @@ async function nuevo(tabla, fila, k = JSON.stringify(fila)) {
 }
 
 // ---------- Traducción de filas de la base de datos al formato de la app ----------
-const mShift = (r) => ({ id: r.id, start: ms(r.ts), recibe: r.recibe, entrega: r.entrega, guards: r.guardias || "", equipos: r.equipos || "", obs: r.obs || "" });
+const mShift = (r) => ({ id: r.id, userId: r.por, start: ms(r.ts), recibe: r.recibe, entrega: r.entrega, guards: r.guardias || "", equipos: r.equipos || "", obs: r.obs || "" });
 const mPark = (r) => ({ id: r.id, plate: r.patente, spot: r.lugar, depto: r.depto, metodo: r.metodo || "", in: ms(r.entrada), out: ms(r.salida), by: nm(r.por) });
 const mPkg = (r) => ({ id: r.id, depto: r.depto, empresa: r.empresa || "", loc: r.ubicacion || "", obs: r.obs || "", in: ms(r.llegada), out: ms(r.retiro), who: r.retira || "", by: nm(r.por) });
-const mNews = (r) => ({ id: r.id, ts: ms(r.ts), type: r.tipo, depto: r.depto || "", desc: r.descripcion, accion: r.accion || "", photos: r.fotos || [], open: r.abierta, by: nm(r.por) });
+const mNews = (r) => ({ id: r.id, userId: r.por, ts: ms(r.ts), type: r.tipo, depto: r.depto || "", desc: r.descripcion, accion: r.accion || "", photos: r.fotos || [], open: r.abierta, by: nm(r.por) });
 const mRec = (r) => ({ id: r.id, ts: ms(r.ts), para: r.para, desc: r.descripcion, done: r.entregado, by: nm(r.por) });
 const mRep = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), area: r.area || "", tasks: r.tareas || [], extra: r.extra || "", obs: r.obs || "", photos: r.fotos || [], empresa: r.empresa || "", lugar: r.lugar || "" });
 const mRonda = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, by: nm(r.por), found: (r.items && r.items.found) || [], missing: (r.items && r.items.missing) || [], obs: r.obs || "" });
+const mVis = (r) => ({ id: r.id, in: ms(r.entrada), name: r.nombre, rut: r.rut || "", depto: r.depto, by: nm(r.por) });
 const mPerm = (r) => ({ id: r.id, ts: ms(r.ts), userId: r.por, name: nm(r.por), tipo: r.tipo, desde: r.desde, hasta: r.hasta || "", hora: r.hora || "", motivo: r.motivo, estado: r.estado, resp: r.respuesta || "", respBy: r.resp_por ? nm(r.resp_por) : "", respTs: ms(r.resp_ts) });
 
 // Supabase entrega hasta 1000 filas por consulta: se piden por partes hasta tenerlas todas.
@@ -105,6 +126,8 @@ async function todas(consulta) {
   const out = [];
   for (let i = 0; ; i += 1000) { const r = await q(consulta().range(i, i + 999)); out.push(...r); if (r.length < 1000) return out; }
 }
+// Si falta correr la actualización 8 en Supabase, la app sigue funcionando y la pantalla lo avisa.
+const sinTabla = (e) => { if (e.code === "PGRST205" || e.code === "42P01") return null; throw e; };
 async function load() {
   const perfiles = await q(sb.from("perfiles").select("*").order("nombre"));
   // Se arma en N y recién al final reemplaza a S: así se puede tocar la app mientras recarga,
@@ -120,24 +143,27 @@ async function load() {
   const cons = isCons(yo);
   const hace = (d) => `"${iso(now() - d * D)}"`;
   const pd = Math.max(N.rules.plateDays || 30, 7);
-  const nada = Promise.resolve([]);
-  const [tu, es, en, no, re, rp, av, le, pe, ro] = await Promise.all([
+  // Lo que está quitado en Funciones no se pide: así desaparece también de alertas, conteos y reportes.
+  const nada = Promise.resolve([]), on = (k) => activa(k, N.rules);
+  const [tu, es, en, no, re, rp, av, le, pe, ro, vi, fi] = await Promise.all([
     cons ? q(sb.from("turnos").select("*").gte("ts", iso(now() - 14 * D)).order("ts")) : nada,
-    cons ? todas(() => sb.from("estacionamientos").select("*").or(`salida.is.null,entrada.gte.${hace(pd)}`).order("entrada").order("id")) : nada,
-    cons ? q(sb.from("encomiendas").select("*").or(`retiro.is.null,llegada.gte.${hace(14)}`)) : nada,
+    cons && on("est") ? todas(() => sb.from("estacionamientos").select("*").or(`salida.is.null,entrada.gte.${hace(pd)}`).order("entrada").order("id")) : nada,
+    cons && on("paq") ? q(sb.from("encomiendas").select("*").or(`retiro.is.null,llegada.gte.${hace(14)}`)) : nada,
     cons ? q(sb.from("novedades").select("*").or(`abierta.eq.true,ts.gte.${hace(14)}`)) : nada,
-    cons ? q(sb.from("recados").select("*").or(`entregado.eq.false,ts.gte.${hace(14)}`)) : nada,
-    q(sb.from("reportes").select("*").gte("ts", iso(now() - 30 * D))),
+    cons && on("rec") ? q(sb.from("recados").select("*").or(`entregado.eq.false,ts.gte.${hace(14)}`)) : nada,
+    on("per") ? q(sb.from("reportes").select("*").gte("ts", iso(now() - 30 * D))) : nada,
     q(sb.from("avisos").select("*").gte("ts", iso(now() - 60 * D))),
     q(sb.from("lecturas").select("*").gte("ts", iso(now() - 60 * D))),
-    q(sb.from("permisos").select("*").gte("ts", iso(now() - 90 * D))),
-    cons ? q(sb.from("rondas").select("*").gte("ts", iso(now() - pd * D)).order("ts")) : nada
+    on("perm") ? q(sb.from("permisos").select("*").gte("ts", iso(now() - 90 * D))) : nada,
+    cons && on("est") ? q(sb.from("rondas").select("*").gte("ts", iso(now() - pd * D)).order("ts")) : nada,
+    cons && on("vis") ? todas(() => sb.from("visitas").select("*").gte("entrada", iso(dateMs(ymd(now())) - 2 * D)).order("entrada").order("id")).catch(sinTabla) : nada,
+    conFichas(N.rules) && yo.role !== "externo" ? q(sb.from("fichas").select("*")).catch(sinTabla) : nada
   ]);
   const reads = {};
   le.forEach((l) => ((reads[l.aviso] = reads[l.aviso] || {})[l.usuario] = ms(l.ts)));
   Object.assign(N, {
     shifts: tu.map(mShift), parking: es.map(mPark), packages: en.map(mPkg), news: no.map(mNews), recados: re.map(mRec),
-    reports: rp.map(mRep), permisos: pe.map(mPerm), rondas: ro.map(mRonda),
+    reports: rp.map(mRep), permisos: pe.map(mPerm), rondas: ro.map(mRonda), visits: vi && vi.map(mVis), fichas: fi && Object.fromEntries(fi.map((f) => [f.usuario, { foto: f.foto || "", cumple: f.cumple || "" }])),
     avisos: av.map((r) => ({ id: r.id, ts: ms(r.ts), from: r.de, fromName: nm(r.de), to: r.para, title: r.titulo, body: r.cuerpo, important: r.importante, ref: r.ref || "", reads: reads[r.id] || {} }))
   });
   S = N; DAY = null;
@@ -145,13 +171,14 @@ async function load() {
 
 async function loadDay(d) {
   const a = iso(dateMs(d)), b = iso(dateMs(d) + D);
-  const rng = (t, c) => q(sb.from(t).select("*").gte(c, a).lt(c, b));
-  const [tu, es, e1, e2, no, re, rp, p1, p2_, ro] = await Promise.all([
-    rng("turnos", "ts"), rng("estacionamientos", "entrada"), rng("encomiendas", "llegada"), rng("encomiendas", "retiro"),
-    rng("novedades", "ts"), rng("recados", "ts"), rng("reportes", "ts"), rng("permisos", "ts"), rng("permisos", "resp_ts"), rng("rondas", "ts")
+  const rng = (t, c, k) => k && !activa(k) ? [] : q(sb.from(t).select("*").gte(c, a).lt(c, b));
+  const [tu, es, e1, e2, no, re, rp, p1, p2_, ro, vi] = await Promise.all([
+    rng("turnos", "ts"), rng("estacionamientos", "entrada", "est"), rng("encomiendas", "llegada", "paq"), rng("encomiendas", "retiro", "paq"),
+    rng("novedades", "ts"), rng("recados", "ts", "rec"), rng("reportes", "ts", "per"), rng("permisos", "ts", "perm"), rng("permisos", "resp_ts", "perm"), rng("rondas", "ts", "est"),
+    activa("vis") ? rng("visitas", "entrada").catch(sinTabla) : []
   ]);
   const uniq = (l) => [...new Map(l.map((r) => [r.id, r])).values()];
-  DAY = { d, shifts: tu.map(mShift), park: es.map(mPark).sort((x, y) => x.in - y.in), pkgs: uniq([...e1, ...e2]).map(mPkg), news: no.map(mNews).sort((x, y) => x.ts - y.ts), rec: re.map(mRec), reps: rp.map(mRep), perm: uniq([...p1, ...p2_]).map(mPerm), rondas: ro.map(mRonda).sort((x, y) => x.ts - y.ts) };
+  DAY = { d, shifts: tu.map(mShift), park: es.map(mPark).sort((x, y) => x.in - y.in), pkgs: uniq([...e1, ...e2]).map(mPkg), news: no.map(mNews).sort((x, y) => x.ts - y.ts), rec: re.map(mRec), reps: rp.map(mRep), perm: uniq([...p1, ...p2_]).map(mPerm), rondas: ro.map(mRonda).sort((x, y) => x.ts - y.ts), vis: (vi || []).map(mVis).sort((x, y) => x.in - y.in) };
 }
 
 // ---------- Alertas automáticas ----------
@@ -193,7 +220,11 @@ function sugList(id) {
     S.parking.forEach((v) => { const k = up(v.plate), o = (m[k] = m[k] || { n: 0, last: 0, depto: "" }); o.n++; if (v.in > o.last) { o.last = v.in; o.depto = v.depto; } });
     return Object.entries(m).map(([v, o]) => ({ v, n: o.n, info: "depto " + o.depto, fill: id === "e-pat" ? { "e-dep": o.depto } : {} }));
   }
-  if (id === "e-dep" || id === "p-dep" || id === "n-dep") return cnt([...S.parking.map((v) => v.depto), ...S.packages.map((p) => p.depto), ...S.news.map((x) => x.depto)].map(up));
+  if (id === "v-nom") {
+    const m = {}; (S.visits || []).forEach((v) => { const o = (m[v.name] = m[v.name] || { n: 0 }); o.n++; o.depto = v.depto; });
+    return Object.entries(m).map(([v, o]) => ({ v, n: o.n, info: "depto " + o.depto, fill: { "v-dep": o.depto } }));
+  }
+  if (id === "e-dep" || id === "p-dep" || id === "n-dep" || id === "v-dep") return cnt([...S.parking.map((v) => v.depto), ...(S.visits || []).map((v) => v.depto), ...S.packages.map((p) => p.depto), ...S.news.map((x) => x.depto)].map(up));
   if (id === "r-para") return cnt(S.recados.map((x) => String(x.para || "").trim()));
   if (id.startsWith("w-")) { const p = S.packages.find((p) => "w-" + p.id === id); return p ? cnt(S.packages.filter((q) => up(q.depto) === up(p.depto)).map((q) => String(q.who || "").trim())) : []; }
   return null;
@@ -248,6 +279,47 @@ async function fillPhotos() {
   imgs.forEach((i) => { if (urls[i.dataset.path]) i.src = urls[i.dataset.path]; });
 }
 
+// ---------- Equipo: fotos y cumpleaños ----------
+const ficha = (id) => (S.fichas || {})[id] || {};
+// Foto de la persona, o sus iniciales si no puso. Si la función está quitada, nada.
+function ava(id, grande) {
+  const p = S.users.find((x) => x.id === id); if (!p || !S.fichas || !activa("foto")) return "";
+  const f = ficha(id).foto, ini = p.name.trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+  return `<span class="ava${grande ? " gr" : ""}" aria-hidden="true">${esc(ini)}${f ? `<img data-path="${esc(f)}" alt="">` : ""}</span>`;
+}
+// Recorta al centro, un poco hacia arriba, donde suele estar la cara.
+function cuadra(file) {
+  return new Promise((res) => {
+    const im = new Image(), u = URL.createObjectURL(file);
+    im.onload = () => {
+      const l = Math.min(im.width, im.height), c = document.createElement("canvas"); c.width = c.height = 320;
+      c.getContext("2d").drawImage(im, (im.width - l) / 2, (im.height - l) * 0.35, l, l, 0, 0, 320, 320); URL.revokeObjectURL(u);
+      c.toBlob(res, "image/jpeg", 0.8);
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); res(null); }; im.src = u;
+  });
+}
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const cumTxt = (c) => { const [m, d] = c.split("-"); return `${+d} de ${MESES[m - 1]}`; };
+// Días que faltan: 0 es hoy. El 29 de febrero se saluda el 28 cuando el año no lo tiene.
+function faltan(c) {
+  const [m, d] = c.split("-").map(Number), h = new Date(); h.setHours(0, 0, 0, 0);
+  const en = (y) => new Date(y, m - 1, Math.min(d, new Date(y, m, 0).getDate())), a = en(h.getFullYear());
+  return Math.round(((a >= h ? a : en(h.getFullYear() + 1)) - h) / D);
+}
+function cumHTML() {
+  const u = me(); if (!S.fichas || !activa("cumple") || u.role === "externo") return "";
+  const l = S.users.filter((x) => x.activo && ficha(x.id).cumple).map((x) => ({ x, n: faltan(ficha(x.id).cumple) })).sort((a, b) => a.n - b.n);
+  const prox = isBoss(u) ? l.filter((o) => o.n > 0 && o.n <= 7) : [];
+  return l.filter((o) => !o.n).map(({ x }) => `<div class="card pers">${ava(x.id, 1)}<div><b>${x.id === u.id ? `¡Feliz cumpleaños, ${esc(x.name.split(" ")[0])}!` : `Hoy está de cumpleaños ${esc(x.name)}`}</b><br><small>${x.id === u.id ? "Que tengas un buen día." : ROLES[x.role] + (x.area ? " · " + esc(x.area) : "")}</small></div></div>`).join("")
+    + (prox.length ? `<div class="card"><small>Próximos cumpleaños</small>${prox.map(({ x }) => `<p style="margin:6px 0 0"><b>${esc(x.name)}</b> · ${cumTxt(ficha(x.id).cumple)}</p>`).join("")}</div>` : "");
+}
+function fichaForm(p) {
+  const f = ficha(p.id), mia = p.id === cur, [m, d] = (f.cumple || "-").split("-"), op = (v, l, s) => `<option value="${v}"${v === s ? " selected" : ""}>${l}</option>`;
+  return `${activa("foto") ? `<div class="pers">${mia ? ava(p.id, 1) : ""}<label style="flex:1;margin:0">${f.foto ? "Cambiar foto" : mia ? "Mi foto" : "Foto"}<input type="file" id="fo-${p.id}" accept="image/*" data-fo="${p.id}"></label></div>${f.foto ? `<button type="button" class="ghost" data-a="foq" data-id="${p.id}" style="margin-top:10px">Quitar foto</button>` : ""}` : ""}
+  ${activa("cumple") ? `<form class="cumf" data-id="${p.id}"${activa("foto") ? ' style="margin-top:14px"' : ""}><div class="row"><label>${mia ? "Mi cumpleaños" : "Cumpleaños"}: día<select name="d" id="cd-${p.id}">${op("", "Sin dato", d)}${Array.from({ length: 31 }, (_, i) => op(p2(i + 1), i + 1, d)).join("")}</select></label><label>Mes<select name="m" id="cm-${p.id}">${op("", "Sin dato", m)}${MESES.map((x, i) => op(p2(i + 1), x, m)).join("")}</select></label></div><button>Guardar cumpleaños</button></form>` : ""}`;
+}
+
 // ---------- Instalación ----------
 const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -261,18 +333,18 @@ function instHTML() {
 // ---------- Tarjetas reutilizables ----------
 function avisoCard(a) {
   const u = me(), rc = recipients(a), isTo = rc.some((x) => x.id === u.id), read = a.reads[u.id], nr = rc.filter((x) => a.reads[x.id]).length;
-  return `<div class="card ${a.important ? "al r" : ""}">${a.important ? '<span class="badge r">Importante</span> ' : ""}<small>De ${esc(a.fromName)} para ${esc(toLabel(a.to))} · ${dt(a.ts)}</small>
+  return `<div class="card ${a.important ? "al r" : ""}">${a.important ? '<span class="badge r">Importante</span> ' : ""}<small>${ava(a.from)}De ${esc(a.fromName)} para ${esc(toLabel(a.to))} · ${dt(a.ts)}</small>
   <h3 style="margin:8px 0 0">${esc(a.title)}</h3><p class="msg">${esc(a.body)}</p>
   ${(a.from === u.id || isBoss(u)) && rc.length ? `<small>Leído por ${nr} de ${rc.length}: ${rc.map((x) => (a.reads[x.id] ? "✔ " : "○ ") + esc(x.name)).join(" · ")}</small>` : ""}
   ${isTo && !read ? `<button type="button" class="pk" style="width:100%;margin-top:10px" data-a="aread" data-id="${a.id}">Entendido, ya lo leí</button>` : ""}
   ${isTo && read ? `<small>✔ Leíste este mensaje el ${dt(read)}</small>` : ""}
   ${a.ref === "turno" ? `<button type="button" class="ghost" style="width:100%;margin-top:8px" data-a="acopy" data-id="${a.id}">Copiar reporte</button><textarea id="ac-${a.id}" hidden readonly></textarea>` : ""}
-  ${a.ref.startsWith("ronda:") ? `<button type="button" class="ghost" style="width:100%;margin-top:8px" data-a="vref" data-id="${esc(a.ref.slice(6))}">Ver reporte completo</button>` : ""}</div>`;
+  ${a.ref.startsWith("ronda:") && activa("est") ? `<button type="button" class="ghost" style="width:100%;margin-top:8px" data-a="vref" data-id="${esc(a.ref.slice(6))}">Ver reporte completo</button>` : ""}</div>`;
 }
 function permCard(p, act) {
   const [c, l] = ST[p.estado], ant = Math.floor((dateMs(p.desde) - p.ts) / D) + 1;
   return `<div class="card"><span class="badge ${c}">${l}</span> <b>${esc(p.tipo)}</b>
-  <p style="margin:6px 0"><b>${esc(p.name)}</b> · ${fdate(p.desde)}${p.hasta && p.hasta !== p.desde ? " al " + fdate(p.hasta) : ""}${p.hora ? " · " + esc(p.hora) : ""}</p>
+  <p style="margin:6px 0">${ava(p.userId)}<b>${esc(p.name)}</b> · ${fdate(p.desde)}${p.hasta && p.hasta !== p.desde ? " al " + fdate(p.hasta) : ""}${p.hora ? " · " + esc(p.hora) : ""}</p>
   <p class="msg">${esc(p.motivo)}</p>
   <small>Pedido el ${dt(p.ts)} · ${ant < 2 ? '<b style="color:var(--pkt)">Con poca anticipación</b>' : ant + " días de anticipación"}</small>
   ${p.estado !== "pendiente" ? `<p style="margin:8px 0 0"><small>${l} por ${esc(p.respBy)} el ${dt(p.respTs)}${p.resp ? " · Comentario: " + esc(p.resp) : ""}</small></p>` : ""}
@@ -284,7 +356,7 @@ const repCard = (r) => r.empresa || r.lugar ? `<div class="card"><b>${esc(r.name
 function repFila(r) {
   const ext = r.empresa || r.lugar, ok = r.tasks.filter((x) => x[1]).length, n = r.tasks.length;
   const extra = [r.obs ? (ext ? "queda pendiente" : "con observación") : "", r.photos && r.photos.length ? pl(r.photos.length, "foto", "fotos") : ""].filter(Boolean).join(" · ");
-  return `<details class="card fila"><summary><span><b>${esc(r.name)}</b><small>${esc(ext ? r.empresa || "Personal externo" : r.area)} · ${hm(r.ts)}${extra ? " · " + extra : ""}</small></span>${ext ? '<span class="badge">Externo</span>' : n ? `<span class="badge ${ok < n ? "y" : "g"}">${ok} de ${n}</span>` : ""}</summary>
+  return `<details class="card fila"><summary>${ava(r.userId)}<span><b>${esc(r.name)}</b><small>${esc(ext ? r.empresa || "Personal externo" : r.area)} · ${hm(r.ts)}${extra ? " · " + extra : ""}</small></span>${ext ? '<span class="badge">Externo</span>' : n ? `<span class="badge ${ok < n ? "y" : "g"}">${ok} de ${n}</span>` : ""}</summary>
   ${ext ? `${r.lugar ? `<p><b>Dónde:</b> ${esc(r.lugar)}</p>` : ""}<p><b>Trabajo realizado:</b> ${esc(r.extra)}</p>${r.obs ? `<p><b>Queda pendiente:</b> ${esc(r.obs)}</p>` : ""}` : `<div class="chk">${r.tasks.map(([x, d]) => `<label>${d ? "✔" : "✗"} ${esc(x)}</label>`).join("")}</div>${r.extra ? `<p><b>Otras:</b> ${esc(r.extra)}</p>` : ""}${r.obs ? `<p><b>Obs.:</b> ${esc(r.obs)}</p>` : ""}`}${thumbs(r.photos)}</details>`;
 }
 const tile = (k, l, d, n, at) => `<button type="button" class="${n ? "hot" : ""}" ${at || `data-a="tab" data-t="${k}"`}><span>${ico(k)}${n ? `<span class="cnt">${n}</span>` : ""}</span><b>${EN_INICIO[k] || l}</b><small>${d}</small></button>`;
@@ -403,6 +475,7 @@ const AYUDA = [
   ["est", "Llega una visita en auto, ¿qué hago?", ["Escribe la patente. Si sale un aviso de color, léelo antes de seguir.", "Escribe el número de estacionamiento y el depto.", "Marca si entró con QR o sin QR.", "Toca Registrar llegada."]],
   ["est", "¿Cómo marco que un auto se fue?", ["Busca la patente en Autos estacionados ahora.", "Toca Marcar salida."]],
   ["est", "¿Cómo hago el recorrido de patentes?", ["Toca Registro de estacionamiento y luego Empezar registro.", "Anota el número del lugar y la patente de cada auto.", "Al final toca Terminar y enviar reporte a la jefatura."]],
+  ["vis", "¿Cómo anoto una visita que llega a pie?", ["Escribe su nombre y a qué depto va. La hora se pone sola.", "Si aparece el campo RUT o pasaporte, pídeselo. Si dice opcional, puedes dejarlo vacío.", "Toca Registrar visita."]],
   ["paq", "¿Cómo registro una encomienda?", ["Escribe el depto y elige la empresa y el lugar donde queda guardada.", "Si son varias cajas, anótalo en Observación.", "Toca Registrar encomienda."]],
   ["paq", "Vienen a retirar una encomienda, ¿qué hago?", ["Búscala en Pendientes de retiro.", "Escribe quién la retira y toca Entregado."]],
   ["rec", "¿Cómo dejo un recado?", ["Escribe para quién es y qué hay que decirle.", "Toca Guardar recado.", "Cuando se lo digas a la persona, toca Entregado."]],
@@ -420,15 +493,17 @@ const AYUDA = [
   ["per", "¿Dónde veo lo que hizo cada persona?", ["Abre Reportes del personal.", "Toca un nombre para ver sus tareas, observaciones y fotos."]],
   ["rondas", "¿Cómo leo el gráfico de autos?", ["Cada barra es un día o un horario.", "Toca una barra para ver el número exacto."]],
   ["usr", "Alguien olvidó su clave, ¿qué hago?", ["Busca a la persona y abre Cambiar clave.", "Escribe una nueva, de 8 caracteres o más, y toca Guardar.", "Entrégale la clave en persona."]],
-  ["usr", "Alguien dejó de trabajar, ¿qué hago?", ["Busca a la persona y toca Desactivar el mismo día.", "Ya no podrá entrar, pero lo que anotó se mantiene."]],
+  ["usr", "Alguien dejó de trabajar, ¿qué hago?", ["Busca a la persona y toca Quitar acceso el mismo día.", "Ya no podrá entrar, pero lo que anotó se mantiene con su nombre y sirve de respaldo.", "Si vuelve, búscala en Ya no trabajan aquí y toca Devolver acceso."]],
   ["usr", "¿Cómo agrego a alguien nuevo?", ["Baja hasta Agregar usuario y completa los datos.", "Elige bien el cargo: de eso depende lo que podrá ver.", "Toca Crear usuario."]],
+  ["eq", "¿Cómo pongo mi foto o mi cumpleaños?", ["En Mi ficha, elige una foto o tómate una selfie.", "Elige el día y el mes, y toca Guardar cumpleaños.", "Es voluntario y lo puedes quitar cuando quieras."]],
+  ["fun", "¿Cómo agrego o quito una función?", ["Busca la función en la lista.", "Toca Agregar o Quitar. El cambio vale para todos en el condominio.", "Lo anotado no se borra al quitarla: vuelve a aparecer si la agregas de nuevo."]],
   ["reg", "¿Cómo cambio los límites y las tareas?", ["Ajusta los días de paquetes, las horas de visita, las patentes de residentes o las tareas de cada área.", "Toca Guardar reglas."]],
   ["", "Me equivoqué al anotar algo, ¿cómo lo corrijo?", ["Lo guardado no se edita, para que el registro sea confiable.", "Anota de nuevo lo correcto y explica qué estás corrigiendo."], "equipo"],
   ["", "La letra se ve muy chica", ["Toca Menú, arriba a la derecha.", "Elige Letra grande."]],
   ["", "Olvidé mi clave o quiero cambiarla", ["Pídele una nueva a la persona que administra Relevo en el condominio."], "sinclave"]
 ];
 function vAyuda() {
-  const u = me(), boss = isBoss(u), tb = TABS[u.role], tiene = (k) => tb.some((t) => t[0] === k), sp = CFG.soporte || {}, wa = String(sp.whatsapp || "").replace(/\D/g, "");
+  const u = me(), boss = isBoss(u), tb = tabsDe(u), tiene = (k) => tb.some((t) => t[0] === k), sp = CFG.soporte || {}, wa = String(sp.whatsapp || "").replace(/\D/g, "");
   const l = AYUDA.filter(([k, , , q]) => (!k || tiene(k)) && (!q || (q === "sinclave" ? u.role !== "admin" : (q === "jefe") === boss))).sort((a, b) => (b[0] === ayDe) - (a[0] === ayDe));
   const ir = (k) => k ? `<button type="button" class="ghost" ${k === "est" ? 'data-a="estv" data-v="llegadas"' : `data-a="tab" data-t="${k}"`}>Ir a ${EN_INICIO[k] || tb.find((t) => t[0] === k)[1]}</button>` : "";
   return `<h2>Ayuda</h2>
@@ -446,7 +521,7 @@ function turnoDatos() {
     lleg: S.parking.filter((v) => en(v.in)).sort((a, b) => a.in - b.in), sal: S.parking.filter((v) => en(v.out)).sort((a, b) => a.out - b.out),
     pin: S.packages.filter((p) => en(p.in)), pout: S.packages.filter((p) => en(p.out)),
     news: S.news.filter((x) => en(x.ts)).sort((a, b) => a.ts - b.ts), rec: S.recados.filter((x) => en(x.ts)),
-    regs: (S.rondas || []).filter((r) => en(r.ts)),
+    regs: (S.rondas || []).filter((r) => en(r.ts)), vis: (S.visits || []).filter((v) => en(v.in)),
     dentro: S.parking.filter((v) => !v.out), bodega: S.packages.filter((p) => !p.out), abiertas: S.news.filter((x) => x.open), sinEntregar: S.recados.filter((x) => !x.done),
     al: alerts() };
 }
@@ -455,32 +530,36 @@ function turnoTexto(R, u) {
   if (R.shift) L.push(`Recibió de ${R.shift.entrega}. Equipos: ${R.shift.equipos || "sin dato"}${R.shift.obs ? ". " + R.shift.obs : ""}`);
   // Las secciones sin nada anotado no se escriben, para que el reporte sea corto.
   const sec = (t, l, f) => { if (!l.length) return; L.push("", `${t} (${l.length})`); l.forEach((x) => L.push("- " + f(x))); };
-  if (![R.lleg, R.sal, R.regs, R.pin, R.pout, R.news, R.rec].some((l) => l.length)) L.push("", "Sin movimientos anotados en este turno.");
+  if (![R.lleg, R.sal, R.vis, R.regs, R.pin, R.pout, R.news, R.rec].some((l) => l.length)) L.push("", "Sin movimientos anotados en este turno.");
   sec("LLEGADAS DE VISITAS", R.lleg, (v) => `${hm(v.in)} ${v.plate} en ${v.spot}, depto ${v.depto}${v.metodo ? " (" + v.metodo + ")" : ""}`);
   sec("SALIDAS MARCADAS", R.sal, (v) => `${hm(v.out)} ${v.plate} (${v.spot})`);
+  // Los nombres de las visitas no van en el texto, porque se copia y se reenvía por WhatsApp o correo.
+  if (R.vis.length) L.push("", `VISITAS A PIE: ${R.vis.length} (el detalle queda en la app)`);
   sec("REGISTROS DE ESTACIONAMIENTOS DE VISITA", R.regs, (r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; return `${hm(r.ts)}: ${pl(r.found.length, "auto", "autos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`; });
   sec("ENCOMIENDAS RECIBIDAS", R.pin, (p) => `${hm(p.in)} depto ${p.depto}, ${p.empresa}, ${p.loc}`);
   sec("ENCOMIENDAS ENTREGADAS", R.pout, (p) => `${hm(p.out)} depto ${p.depto}, retiró ${p.who}`);
   sec("NOVEDADES", R.news, (x) => `${hm(x.ts)} ${x.type}${x.depto ? " (depto " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`);
   sec("RECADOS", R.rec, (x) => `${x.para}: ${x.desc}${x.done ? " (entregado)" : ""}`);
-  L.push("", "QUEDA PARA EL SIGUIENTE TURNO", `- Autos de visita estacionados: ${R.dentro.length}${R.dentro.length ? " (" + R.dentro.map((v) => v.spot + " " + v.plate).join(", ") + ")" : ""}`,
-    `- Paquetes en bodega: ${R.bodega.length}`, `- Novedades abiertas: ${R.abiertas.length}`, `- Recados sin entregar: ${R.sinEntregar.length}`);
+  L.push("", "QUEDA PARA EL SIGUIENTE TURNO", ...[
+    ["est", `- Autos de visita estacionados: ${R.dentro.length}${R.dentro.length ? " (" + R.dentro.map((v) => v.spot + " " + v.plate).join(", ") + ")" : ""}`],
+    ["paq", `- Paquetes en bodega: ${R.bodega.length}`], ["", `- Novedades abiertas: ${R.abiertas.length}`], ["rec", `- Recados sin entregar: ${R.sinEntregar.length}`]
+  ].filter(([k]) => !k || activa(k)).map((x) => x[1]));
   sec("ALERTAS ACTIVAS", R.al, (a) => `[${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`);
   return L.join("\n");
 }
 const V = {
 inicio() {
-  const u = me(), un = unread(u), tb = TABS[u.role].filter((t) => t[0] !== "inicio"), boss = isBoss(u), al = isCons(u) ? alerts().length : 0;
+  const u = me(), un = unread(u), tb = tabsDe(u).filter((t) => t[0] !== "inicio"), boss = isBoss(u), al = isCons(u) ? alerts().length : 0;
   const pp = boss ? pendPerm().length : S.permisos.filter((p) => p.userId === u.id && p.estado === "pendiente").length;
   const cnt = { avisos: un.length, al, perm: pp }, hola = `<h2>Hola, ${esc(u.name.split(" ")[0])}</h2>`;
   if (boss) {
-    const d = now() - D, s = S.shifts[S.shifts.length - 1], nn = S.news.filter((x) => x.ts >= d).length, nr = S.reports.filter((r) => r.ts >= d).length, na = S.parking.filter((v) => v.in >= d).length;
-    return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad anotada", "novedades anotadas")} · ${pl(nr, "reporte del personal", "reportes del personal")}${na ? " · " + pl(na, "auto de visita", "autos de visita") : ""}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>
+    const d = now() - D, s = S.shifts[S.shifts.length - 1], nn = S.news.filter((x) => x.ts >= d).length, nr = S.reports.filter((r) => r.ts >= d).length, na = S.parking.filter((v) => v.in >= d).length, nv = (S.visits || []).filter((v) => v.in >= d).length;
+    return `${hola}<div class="card hoy"><small>Últimas 24 horas</small><p>${pl(nn, "novedad anotada", "novedades anotadas")}${activa("per") ? " · " + pl(nr, "reporte del personal", "reportes del personal") : ""}${na ? " · " + pl(na, "auto de visita", "autos de visita") : ""}${nv ? " · " + pl(nv, "visita a pie", "visitas a pie") : ""}</p>${s ? `<small>Último relevo</small><p>${esc(s.recibe)} recibió el turno · ${dt(s.start)}</p>` : ""}</div>${cumHTML()}
     <div class="tiles">${tb.map(([k, l]) => tile(k, l, DESCJ[k] || DESC[k], cnt[k])).join("")}</div>${letraBtn()}${instHTML()}`;
   }
-  const reg = isTurno(u) ? tile("ronda", ronda ? "Registro en curso" : "Anotar patentes", ronda ? "Seguir anotando patentes" : "Recorrer los estacionamientos", ronda ? ronda.items.length || "•" : 0, 'data-a="estv" data-v="ronda"') : "";
+  const reg = isTurno(u) && activa("est") ? tile("ronda", ronda ? "Registro en curso" : "Anotar patentes", ronda ? "Seguir anotando patentes" : "Recorrer los estacionamientos", ronda ? ronda.items.length || "•" : 0, 'data-a="estv" data-v="ronda"') : "";
   return `${hola}<p class="mut" style="margin-top:-4px">¿Qué necesitas hacer? Toca un botón.${u.vence ? ` Tu acceso dura hasta el ${fdate(u.vence)}.` : ""}</p>
-  ${un.map(avisoCard).join("")}
+  ${un.map(avisoCard).join("")}${cumHTML()}
   <div class="tiles">${ronda ? reg : ""}${tb.map(([k, l]) => tile(k, l, DESC[k], cnt[k], k === "est" ? 'data-a="estv" data-v="llegadas"' : "") + (k === "est" && !ronda ? reg : "")).join("")}</div>${letraBtn()}${instHTML()}`;
 },
 avisos() {
@@ -514,9 +593,9 @@ perm() {
 turno() {
   const s = S.shifts[S.shifts.length - 1], u = me(), R = turnoDatos();
   const fin = `<div class="card fin"><h2 style="margin-top:0">Terminar mi turno</h2><p class="mut" style="margin-top:-4px">Todo lo anotado desde ${dt(R.start)} se junta en un reporte y se envía a la jefatura.</p>
-  <div class="big chico"><div><b>${R.lleg.length}</b>Llegadas</div><div><b>${R.sal.length}</b>Salidas</div><div><b>${R.regs.length}</b>Registros estac.</div><div><b>${R.pin.length + R.pout.length}</b>Encomiendas</div><div><b>${R.news.length}</b>Novedades</div><div class="${R.al.length ? "hot" : ""}"><b>${R.al.length}</b>Alertas</div></div>
+  <div class="big chico">${activa("est") ? `<div><b>${R.lleg.length}</b>${activa("vis") ? "Autos que llegaron" : "Llegadas"}</div><div><b>${R.sal.length}</b>${activa("vis") ? "Autos que salieron" : "Salidas"}</div><div><b>${R.regs.length}</b>Registros estac.</div>` : ""}${activa("vis") ? `<div><b>${R.vis.length}</b>Visitas a pie</div>` : ""}${activa("paq") ? `<div><b>${R.pin.length + R.pout.length}</b>Encomiendas</div>` : ""}<div><b>${R.news.length}</b>Novedades</div><div class="${R.al.length ? "hot" : ""}"><b>${R.al.length}</b>Alertas</div></div>
   <button type="button" class="pk" data-a="tfin" style="width:100%;margin-top:12px">Terminar turno y enviar reporte a la jefatura</button></div>`;
-  return (isTurno(u) || u.role === "admin" ? fin : "") + `<h2>Turno actual</h2>${s ? `<div class="card"><b>Recibió:</b> ${esc(s.recibe)} · <b>Entregó:</b> ${esc(s.entrega)}<br><b>Guardias:</b> ${esc(s.guards)}<br><b>Equipos:</b> ${esc(s.equipos)}${s.obs ? `<br><b>Obs.:</b> ${esc(s.obs)}` : ""}<br><small>Desde ${dt(s.start)}</small></div>` : '<p class="mut">Aún no hay turnos registrados.</p>'}
+  return (isTurno(u) || u.role === "admin" ? fin : "") + `<h2>Turno actual</h2>${s ? `<div class="card">${nm(s.userId) === s.recibe ? ava(s.userId) : ""}<b>Recibió:</b> ${esc(s.recibe)} · <b>Entregó:</b> ${esc(s.entrega)}<br><b>Guardias:</b> ${esc(s.guards)}<br><b>Equipos:</b> ${esc(s.equipos)}${s.obs ? `<br><b>Obs.:</b> ${esc(s.obs)}` : ""}<br><small>Desde ${dt(s.start)}</small></div>` : '<p class="mut">Aún no hay turnos registrados.</p>'}
   <h2>Registrar relevo de turno</h2>
   <form id="f-turno" class="card"><div class="row">
   <label>Quién recibe<input id="t-rec" name="recibe" required value="${esc(u.name)}"></label>
@@ -555,6 +634,28 @@ est() {
   <h2>Últimos 7 días</h2>
   ${hist.length ? `<details class="card fila"><summary><span><b>${pl(hist.length, "auto que ya salió", "autos que ya salieron")}</b><small>Toca para ver patentes y horarios</small></span></summary><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${hist.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${dt(v.in)}</td><td>${dt(v.out)}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin salidas en estos días.</p>'}`;
 },
+vis() {
+  if (!S.visits) return '<h2>Visitas a pie</h2><p class="mut">Falta un paso para usarla: correr la actualización 8 en Supabase.</p>';
+  const hoy = ymd(now()), l = [...S.visits].sort((a, b) => b.in - a.in), dias = {}, modo = S.rules.visRut || "opcional";
+  l.forEach((v) => (dias[ymd(v.in)] = dias[ymd(v.in)] || []).push(v));
+  const fila = (v) => `<div class="card vz" data-k="${esc((v.name + " " + v.depto).toLowerCase())}"><b>${esc(v.name)}</b> · depto ${esc(v.depto)}<br><small>${hm(v.in)} · anotó ${esc(v.by)}</small></div>`;
+  return `<h2>Anotar visita a pie</h2>
+  <form id="f-vis" class="card"><label>Nombre y apellido<input id="v-nom" name="nombre" required autocomplete="off" autocapitalize="words" maxlength="80"></label>
+  <div class="row"><label>Visita al depto<input id="v-dep" name="depto" required inputmode="numeric" autocomplete="off"></label>
+  <label>Hora de llegada<input type="time" id="v-hora" name="hora" value="${p2(new Date().getHours())}:${p2(new Date().getMinutes())}" required></label></div>
+  ${modo === "no" ? "" : `<label>RUT o pasaporte${modo === "si" ? "" : " (opcional)"}<input id="v-rut" name="rut" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="12.345.678-5"${modo === "si" ? " required" : ""}><small style="display:block;margin-top:6px;font-weight:400">Si preguntan para qué: es solo para el registro de visitas y se borra a los ${S.rules.visDays || 30} días.</small></label>`}
+  <button class="pk">Registrar visita</button></form>
+  ${l.length ? '<input id="v-buscar" type="search" autocomplete="off" aria-label="Buscar por nombre o depto" placeholder="Buscar por nombre o depto" style="margin-top:20px"><p id="v-nada" class="mut" hidden>No hay visitas con ese nombre o depto.</p>' : ""}
+  ${Object.entries(dias).map(([d, x]) => `<div class="vdia"><h2>${d === hoy ? "Hoy" : d === ymd(now() - D) ? "Ayer" : fdate(d).replace(/^./, (c) => c.toUpperCase())} (${x.length})</h2>${x.map(fila).join("")}</div>`).join("") || '<h2>Visitas anotadas</h2><p class="mut">Aún no hay visitas anotadas.</p>'}
+  <p class="mut">Aquí se ven los últimos 3 días. La jefatura revisa los anteriores en el Informe diario. Se borran solas a los ${S.rules.visDays || 30} días.</p>`;
+},
+fun() {
+  const m = S.rules.visRut || "opcional";
+  return `<h2>Funciones del condominio</h2><p class="mut" style="margin-top:-4px">Agrega lo que este condominio usa y quita lo que no. Al quitar una función deja de verse para todos, pero lo anotado se guarda.</p>
+  ${MODS.map(([k, n, d]) => { const on = activa(k); return `<div class="card"><div class="item"><div><b>${n}</b> <span class="badge ${on ? "g" : ""}">${on ? "En uso" : "Quitada"}</span><br><small>${d}</small></div><button type="button" class="${on ? "ghost" : "pk"}" data-a="mod" data-k="${k}" data-v="${on ? "" : "1"}" aria-label="${on ? "Quitar" : "Agregar"} ${n}">${on ? "Quitar" : "Agregar"}</button></div>
+  ${k === "vis" && on ? `<form id="f-vcfg" style="margin-top:14px"><div class="row"><label>RUT o pasaporte<select id="vc-rut" name="rut">${Object.entries(RUTS).map(([c, l]) => `<option value="${c}"${c === m ? " selected" : ""}>${l}</option>`).join("")}</select></label><label>Borrar después de (días)<input type="number" id="vc-dias" name="dias" min="1" max="365" required value="${S.rules.visDays || 30}"></label></div><button>Guardar cambios</button></form>` : ""}</div>`; }).join("")}
+  <p class="mut">Siempre están: Turno, Novedades, Alertas, Avisos y mensajes, e Informe diario.</p>`;
+},
 paq() {
   const n = now(), pen = S.packages.filter((p) => !p.out).sort((a, b) => a.in - b.in), ret = S.packages.filter((p) => p.out).sort((a, b) => b.out - a.out).slice(0, 8), r = S.rules;
   return `<h2>Recibir encomienda</h2>
@@ -581,7 +682,7 @@ nov() {
   <div class="chk"><label><input type="checkbox" id="n-open" name="open"> Dejar abierta para el siguiente turno</label></div><br>
   <button class="pk">Guardar novedad</button></form>
   <h2>Últimas novedades</h2>
-  ${l.map((x) => `<div class="card ${x.open ? "al" : ""}"><div class="item"><div><b>${esc(x.type)}</b>${x.depto ? " · depto " + esc(x.depto) : ""} ${x.open ? '<span class="badge y">Abierta</span>' : ""}<br>${esc(x.desc)}${x.accion ? `<br><small>Acción: ${esc(x.accion)}</small>` : ""}<br><small>${dt(x.ts)} · ${esc(x.by)}</small>${thumbs(x.photos)}</div>${x.open ? `<button type="button" class="ghost" data-a="nclose" data-id="${x.id}">Cerrar</button>` : ""}</div></div>`).join("") || '<p class="mut">Sin novedades.</p>'}`;
+  ${l.map((x) => `<div class="card ${x.open ? "al" : ""}"><div class="item"><div><b>${esc(x.type)}</b>${x.depto ? " · depto " + esc(x.depto) : ""} ${x.open ? '<span class="badge y">Abierta</span>' : ""}<br>${esc(x.desc)}${x.accion ? `<br><small>Acción: ${esc(x.accion)}</small>` : ""}<br><small>${ava(x.userId)}${dt(x.ts)} · ${esc(x.by)}</small>${thumbs(x.photos)}</div>${x.open ? `<button type="button" class="ghost" data-a="nclose" data-id="${x.id}">Cerrar</button>` : ""}</div></div>`).join("") || '<p class="mut">Sin novedades.</p>'}`;
 },
 rec() {
   const l = [...S.recados].sort((a, b) => a.done - b.done || b.ts - a.ts);
@@ -595,7 +696,7 @@ al() {
   return `<h2>Alertas activas</h2>
   <div class="big"><div class="hot"><b>${r}</b>Graves</div><div><b>${a.length - r}</b>Para revisar</div></div><br>
   ${a.map((x) => `<div class="card al ${x.lv}"><small>${esc(x.cat)}</small><br><b>${esc(x.t)}</b><br><small>${esc(x.s)}</small></div>`).join("") || '<p class="mut">Todo en orden. No hay alertas.</p>'}
-  <p class="mut">Reglas actuales: paquetes ${S.rules.pkgWarn} días aviso y ${S.rules.pkgMax} días máximo · visitas hasta ${S.rules.visitHours} h · patente repetida ${S.rules.plateRepeat} veces en ${S.rules.plateDays} días.</p>`;
+  <p class="mut">${activa("paq") || activa("est") ? "Reglas actuales: " + [activa("paq") ? `paquetes ${S.rules.pkgWarn} días aviso y ${S.rules.pkgMax} días máximo` : "", activa("est") ? `visitas hasta ${S.rules.visitHours} h · patente repetida ${S.rules.plateRepeat} veces en ${S.rules.plateDays} días` : ""].filter(Boolean).join(" · ") + "." : ""}</p>`;
 },
 inf() {
   const d = idate || ymd(now());
@@ -603,18 +704,25 @@ inf() {
   const I = DAY, pin = I.pkgs.filter((p) => p.in && ymd(p.in) === d), pout = I.pkgs.filter((p) => p.out && ymd(p.out) === d);
   return `<h2>Informe diario de turno</h2>
   <div class="item"><label style="flex:1 1 200px">Día<input type="date" id="i-date" value="${d}"></label><button type="button" data-a="copy" style="margin-top:8px">Copiar informe</button></div>
-  <div class="big"><div><b>${I.park.length}</b>Visitas en estacionamiento</div><div><b>${pin.length}</b>Encomiendas recibidas</div><div><b>${pout.length}</b>Encomiendas entregadas</div><div><b>${I.news.length}</b>Novedades</div><div><b>${I.reps.length}</b>Reportes del personal</div><div class="hot"><b>${alerts().length}</b>Alertas activas ahora</div></div>
+  <div class="big">${activa("est") ? `<div><b>${I.park.length}</b>Visitas en estacionamiento</div>` : ""}${activa("vis") ? `<div><b>${I.vis.length}</b>Visitas a pie</div>` : ""}${activa("paq") ? `<div><b>${pin.length}</b>Encomiendas recibidas</div><div><b>${pout.length}</b>Encomiendas entregadas</div>` : ""}<div><b>${I.news.length}</b>Novedades</div>${activa("per") ? `<div><b>${I.reps.length}</b>Reportes del personal</div>` : ""}<div class="hot"><b>${alerts().length}</b>Alertas activas ahora</div></div>
   <h2>Turnos</h2>${I.shifts.map((s) => `<div class="card"><b>${hm(s.start)}</b> · Recibió ${esc(s.recibe)}, entregó ${esc(s.entrega)}<br><small>Guardias: ${esc(s.guards)} · Equipos: ${esc(s.equipos)}${s.obs ? " · " + esc(s.obs) : ""}</small></div>`).join("") || '<p class="mut">Sin relevos este día.</p>'}
   <h2>Novedades</h2>${I.news.map((x) => `<div class="card"><b>${hm(x.ts)} · ${esc(x.type)}</b>${x.depto ? " · depto " + esc(x.depto) : ""} ${x.open ? '<span class="badge y">Abierta</span>' : ""}<br>${esc(x.desc)}${x.accion ? `<br><small>Acción: ${esc(x.accion)}</small>` : ""}<br><small>${esc(x.by)}</small>${thumbs(x.photos)}</div>`).join("") || '<p class="mut">Sin novedades.</p>'}
-  <h2>Estacionamientos de visita</h2>${I.park.length ? `<details class="card fila"><summary><span><b>${pl(I.park.length, "auto de visita", "autos de visita")}</b><small>Toca para ver patentes y horarios</small></span></summary><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Sigue dentro"}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin autos de visita este día.</p>'}
-  <h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}
-  <h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}
-  <h2>Reportes del personal</h2>${I.reps.map(repFila).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}
-  <h2>Registros de estacionamientos de visita</h2>${I.rondas.map((r) => rondaFila(r)).join("") || '<p class="mut">Sin registros este día.</p>'}
-  <h2>Permisos</h2>${I.perm.map((p) => permCard(p)).join("") || '<p class="mut">Sin solicitudes este día.</p>'}
+  ${activa("est") ? `<h2>Estacionamientos de visita</h2>${I.park.length ? `<details class="card fila"><summary><span><b>${pl(I.park.length, "auto de visita", "autos de visita")}</b><small>Toca para ver patentes y horarios</small></span></summary><table class="stack"><thead><tr><th>Patente</th><th>Lugar</th><th>Depto</th><th>Llegada</th><th>Salida</th><th>Método</th></tr></thead><tbody>${I.park.map((v) => `<tr><td><b>${esc(v.plate)}</b></td><td>${esc(v.spot)}</td><td>${esc(v.depto)}</td><td>${hm(v.in)}</td><td>${v.out ? dt(v.out) : "Sigue dentro"}</td><td>${esc(v.metodo || "—")}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin autos de visita este día.</p>'}` : ""}
+  ${activa("vis") ? `<h2>Visitas a pie</h2>${I.vis.length ? `<details class="card fila"><summary><span><b>${pl(I.vis.length, "visita a pie", "visitas a pie")}</b><small>Toca para ver nombres y horarios</small></span></summary><table class="stack"><thead><tr><th>Hora</th><th>Nombre</th><th>Depto</th><th>RUT o pasaporte</th><th>Anotó</th></tr></thead><tbody>${I.vis.map((v) => `<tr><td>${hm(v.in)}</td><td><b>${esc(v.name)}</b></td><td>${esc(v.depto)}</td><td>${esc(v.rut || "—")}</td><td>${esc(v.by)}</td></tr>`).join("")}</tbody></table></details>` : '<p class="mut">Sin visitas a pie este día.</p>'}` : ""}
+  ${activa("paq") ? `<h2>Encomiendas</h2>${[...pin.map((p) => `<div class="card">Recibida ${hm(p.in)} · <b>Depto ${esc(p.depto)}</b> · ${esc(p.empresa)} · ${esc(p.loc)}</div>`), ...pout.map((p) => `<div class="card">Entregada ${hm(p.out)} · <b>Depto ${esc(p.depto)}</b> · retiró ${esc(p.who)}</div>`)].join("") || '<p class="mut">Sin movimiento.</p>'}` : ""}
+  ${activa("rec") ? `<h2>Recados</h2>${I.rec.map((x) => `<div class="card"><b>${esc(x.para)}</b>: ${esc(x.desc)} ${x.done ? "" : '<span class="badge y">Pendiente</span>'}</div>`).join("") || '<p class="mut">Sin recados.</p>'}` : ""}
+  ${activa("per") ? `<h2>Reportes del personal</h2>${I.reps.map(repFila).join("") || '<p class="mut">Nadie envió reporte este día.</p>'}` : ""}
+  ${activa("est") ? `<h2>Registros de estacionamientos de visita</h2>${I.rondas.map((r) => rondaFila(r)).join("") || '<p class="mut">Sin registros este día.</p>'}` : ""}
+  ${activa("perm") ? `<h2>Permisos</h2>${I.perm.map((p) => permCard(p)).join("") || '<p class="mut">Sin solicitudes este día.</p>'}` : ""}
   <textarea id="i-copy" hidden readonly></textarea>`;
 },
 ayuda: vAyuda,
+eq() {
+  if (!S.fichas) return '<h2>Equipo</h2><p class="mut">Falta un paso para usarla: correr la actualización 8 en Supabase.</p>';
+  const u = me(), l = S.users.filter((x) => x.activo && x.role !== "externo"), cc = activa("cumple"), cf = activa("foto");
+  return `<h2>Mi ficha</h2><div class="card">${fichaForm(u)}<p class="mut" style="margin:14px 0 0">Es voluntario. Lo ven tus compañeros y la jefatura, no los residentes ni el personal externo.${cc ? " Del cumpleaños se guarda el día y el mes, sin el año." : ""}</p></div>
+  <h2>Equipo (${l.length})</h2>${l.map((x) => { const c = ficha(x.id).cumple; return `<div class="card"><div class="pers">${ava(x.id, 1)}<div><b>${esc(x.name)}</b><br><small>${ROLES[x.role]}${x.area ? " · " + esc(x.area) : ""}${cc && c ? `<br>Cumpleaños: ${cumTxt(c)}${faltan(c) ? "" : " <b>(hoy)</b>"}` : ""}</small></div></div>${u.role === "admin" && x.id !== cur ? `<details class="pwd"><summary>Editar ${cf && cc ? "foto y cumpleaños" : cf ? "foto" : "cumpleaños"}</summary><div style="margin-top:10px">${fichaForm(x)}</div></details>` : ""}</div>`; }).join("")}`;
+},
 rondas() { return (rondaVer ? "" : vFlujo()) + vRondas(); },
 per() {
   const dias = {}; [...S.reports].sort((a, b) => b.ts - a.ts).forEach((r) => (dias[ymd(r.ts)] = dias[ymd(r.ts)] || []).push(r));
@@ -641,9 +749,11 @@ trab() {
 },
 hist() { const l = S.reports.filter((r) => r.userId === cur).sort((a, b) => b.ts - a.ts); return `<h2>Mis reportes enviados</h2>${l.map(repCard).join("") || '<p class="mut">Aún no has enviado reportes.</p>'}`; },
 usr() {
-  return `<h2>Usuarios</h2><table class="stack users"><thead><tr><th>Nombre</th><th>Usuario</th><th>Cargo</th><th>Estado</th></tr></thead><tbody>${S.users.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.user)}</td><td>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}${u.empresa ? " · " + esc(u.empresa) : ""}${u.vence ? `<br><small>${u.vence < ymd(now()) ? "<b>Acceso vencido</b> el" : "Acceso hasta el"} ${fdate(u.vence)}</small>` : ""}</td><td>${u.id === cur ? "<small>Tú</small>" : `${u.activo ? "Activo" : "<b>Desactivado</b>"} <button type="button" class="ghost" data-a="uact" data-id="${u.id}" data-v="${u.activo ? "" : "1"}">${u.activo ? "Desactivar" : "Activar"}</button>`}
+  const tabla = (l) => `<table class="stack users"><thead><tr><th>Nombre</th><th>Usuario</th><th>Cargo</th><th>Estado</th></tr></thead><tbody>${l.map((u) => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.user)}</td><td>${ROLES[u.role]}${u.area ? " · " + esc(u.area) : ""}${u.empresa ? " · " + esc(u.empresa) : ""}${u.vence ? `<br><small>${u.vence < ymd(now()) ? "<b>Acceso vencido</b> el" : "Acceso hasta el"} ${fdate(u.vence)}</small>` : ""}</td><td>${u.id === cur ? "<small>Tú</small>" : `Con acceso <button type="button" class="ghost" data-a="uact" data-id="${u.id}" data-v="">Quitar acceso</button>`}
   ${u.id === cur ? "" : `<details class="pwd"><summary>Cambiar cargo</summary><form class="rolf ret" data-id="${u.id}"><select name="role" id="ro-${u.id}">${Object.entries(ROLES).map(([k, v]) => `<option value="${k}"${k === u.role ? " selected" : ""}>${v}</option>`).join("")}</select><span data-solo="personal"${u.role === "personal" ? "" : " hidden"}><select name="area" id="ra-${u.id}"${u.role === "personal" ? "" : " disabled"}><option value="">Área</option>${Object.keys(S.areas).map((a) => `<option${a === u.area ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></span><span data-solo="externo"${u.role === "externo" ? "" : " hidden"}><input name="empresa" id="re-${u.id}" placeholder="Empresa" value="${esc(u.empresa)}"${u.role === "externo" ? "" : " disabled"}><input type="date" name="vence" id="rv-${u.id}" aria-label="Acceso hasta" value="${esc(u.vence)}" required${u.role === "externo" ? "" : " disabled"}></span><button>Guardar</button></form></details>`}
-  <details class="pwd"><summary>Cambiar clave</summary><form class="pwdf ret" data-id="${u.id}"><input name="clave" id="pw-${u.id}" type="text" minlength="8" placeholder="Nueva clave (8 o más)" required autocomplete="off"><button>Guardar</button></form></details></td></tr>`).join("")}</tbody></table>
+  <details class="pwd"><summary>Cambiar clave</summary><form class="pwdf ret" data-id="${u.id}"><input name="clave" id="pw-${u.id}" type="text" minlength="8" placeholder="Nueva clave (8 o más)" required autocomplete="off"><button>Guardar</button></form></details></td></tr>`).join("")}</tbody></table>`, si = S.users.filter((u) => u.activo), no = S.users.filter((u) => !u.activo);
+  return `<h2>Usuarios (${si.length})</h2><p class="mut" style="margin-top:-4px">Solo el administrador ve esta pantalla.</p>${tabla(si)}
+  ${no.length ? `<details class="card fila" style="margin-top:16px"><summary><span><b>Ya no trabajan aquí (${no.length})</b><small>No pueden entrar. Lo que anotaron se mantiene.</small></span></summary>${no.map((x) => `<div class="item"><div><b>${esc(x.name)}</b><br><small>${ROLES[x.role]}${x.area ? " · " + esc(x.area) : ""} · usuario ${esc(x.user)}</small></div><button type="button" class="ghost" data-a="uact" data-id="${x.id}" data-v="1">Devolver acceso</button></div>`).join("")}</details>` : ""}
   <h2>Agregar usuario</h2><form id="f-usr" class="card"><div class="row">
   <label>Nombre y apellido<input id="u-name" name="name" required></label>
   <label>Usuario (sin espacios)<input id="u-user" name="user" required autocapitalize="none" pattern="[a-zA-Z0-9._\\-]{3,30}"></label>
@@ -654,7 +764,7 @@ usr() {
   <label data-solo="externo" hidden>Acceso hasta<input id="u-vence" name="vence" type="date" required disabled></label></div>
   <p class="mut" data-solo="externo" hidden>El personal externo solo puede reportar su trabajo. El día después de la fecha de término ya no puede entrar.</p>
   <button class="pk">Crear usuario</button></form>
-  <p class="mut">Las claves se guardan cifradas. Desactivar a alguien le quita el acceso, pero su historial se mantiene.</p>
+  <p class="mut">Las claves se guardan cifradas. Al quitarle el acceso a alguien, no puede entrar más, pero todo lo que anotó se mantiene con su nombre.</p>
   <p class="mut"><b>Cargos:</b> el conserje y el guardia usan la portería; el personal de áreas (aseo, mantención, jardinería, reciclaje) envía su reporte diario; el personal externo solo reporta el trabajo que vino a hacer, hasta la fecha que le pongas.</p>`;
 },
 reg() {
@@ -678,11 +788,12 @@ function infText(d) {
   const I = DAY, L = [`RELEVO · INFORME DIARIO DE TURNO · ${CFG.condominio || ""} · ${d}`, ""];
   L.push("TURNOS"); I.shifts.forEach((s) => L.push(`- ${hm(s.start)} recibió ${s.recibe}, entregó ${s.entrega}. Equipos: ${s.equipos}. ${s.obs || ""}`));
   L.push("", "NOVEDADES"); I.news.forEach((x) => L.push(`- ${hm(x.ts)} ${x.type}${x.depto ? " (depto " + x.depto + ")" : ""}: ${x.desc}${x.accion ? " / Acción: " + x.accion : ""}${x.open ? " [ABIERTA]" : ""}`));
-  L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}${v.metodo ? " (" + v.metodo + ")" : ""}`));
-  L.push("", "ENCOMIENDAS"); I.pkgs.forEach((p) => { if (p.in && ymd(p.in) === d) L.push(`- Recibida: depto ${p.depto}, ${p.empresa}, ${p.loc}`); if (p.out && ymd(p.out) === d) L.push(`- Entregada: depto ${p.depto}, retiró ${p.who}`); });
-  L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(r.empresa || r.lugar ? `- ${r.name} (${r.empresa || "externo"}), trabajo externo${r.lugar ? " en " + r.lugar : ""}: ${r.extra}${r.obs ? ". Pendiente: " + r.obs : ""}` : `- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`));
-  L.push("", "REGISTROS DE ESTACIONAMIENTOS DE VISITA"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${pl(r.found.length, "auto", "autos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`); });
-  L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`));
+  if (activa("est")) { L.push("", "ESTACIONAMIENTOS DE VISITA"); I.park.forEach((v) => L.push(`- ${v.plate} en ${v.spot}, depto ${v.depto}, ${hm(v.in)} a ${v.out ? hm(v.out) : "sigue dentro"}${v.metodo ? " (" + v.metodo + ")" : ""}`)); }
+  if (activa("vis")) L.push("", `VISITAS A PIE: ${I.vis.length} (el detalle queda en la app)`);
+  if (activa("paq")) { L.push("", "ENCOMIENDAS"); I.pkgs.forEach((p) => { if (p.in && ymd(p.in) === d) L.push(`- Recibida: depto ${p.depto}, ${p.empresa}, ${p.loc}`); if (p.out && ymd(p.out) === d) L.push(`- Entregada: depto ${p.depto}, retiró ${p.who}`); }); }
+  if (activa("per")) { L.push("", "REPORTES DEL PERSONAL"); I.reps.forEach((r) => L.push(r.empresa || r.lugar ? `- ${r.name} (${r.empresa || "externo"}), trabajo externo${r.lugar ? " en " + r.lugar : ""}: ${r.extra}${r.obs ? ". Pendiente: " + r.obs : ""}` : `- ${r.name} (${r.area}): ${r.tasks.filter((t) => t[1]).map((t) => t[0]).join(", ")}${r.obs ? ". Obs.: " + r.obs : ""}`)); }
+  if (activa("est")) { L.push("", "REGISTROS DE ESTACIONAMIENTOS DE VISITA"); I.rondas.forEach((r) => { const pr = r.found.filter((i) => !i.e.some((x) => x[0] === "g")).length; L.push(`- ${hm(r.ts)} ${r.by}: ${pl(r.found.length, "auto", "autos")}, ${pr} con observaciones, ${pl(r.missing.length, "registrado no encontrado", "registrados no encontrados")}`); }); }
+  if (activa("perm")) { L.push("", "PERMISOS"); I.perm.forEach((p) => L.push(`- ${p.name}: ${p.tipo} para el ${fdate(p.desde)} (${ST[p.estado][1]})`)); }
   L.push("", "ALERTAS ACTIVAS"); alerts().forEach((a) => L.push(`- [${a.lv === "r" ? "GRAVE" : "REVISAR"}] ${a.t}`));
   return L.join("\n");
 }
@@ -690,7 +801,7 @@ function infText(d) {
 // ---------- Dibujar ----------
 function chrome() {
   const u = me(); if (!u) return;
-  const tb = TABS[u.role];
+  const tb = tabsDe(u);
   document.documentElement.toggleAttribute("data-big", big); $("#bigb").textContent = big ? "Letra normal" : "Letra grande";
   $("#who").textContent = `${u.name} · ${ROLES[u.role]}${u.area ? " · " + u.area : ""}`;
   const a = alerts(), r = a.filter((x) => x.lv === "r").length, un = unread(u).length, pp = isBoss(u) ? pendPerm().length : 0, st = $("#strip");
@@ -706,7 +817,7 @@ function chrome() {
 }
 // Lo que alguien escribió y aún no envía se conserva al cambiar de pantalla, al actualizar o si falla el guardado.
 // Vive solo en la memoria: se borra al enviar, al salir o al cerrar la app.
-const BORR = ["f-turno", "f-est", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm"];
+const BORR = ["f-turno", "f-est", "f-vis", "f-paq", "f-nov", "f-rec", "f-rep", "f-trab", "f-av", "f-perm"];
 const campos = () => BORR.flatMap((id) => { const f = $("#main #" + id); return f ? [...f.elements].filter((e) => e.id && e.type !== "file" && e.type !== "submit") : []; });
 const marca = (e) => e.type === "checkbox" || e.type === "radio";
 function guardaBorr() {
@@ -716,7 +827,7 @@ function guardaBorr() {
   });
 }
 function poneBorr() {
-  campos().forEach((e) => { if (e.id in borr) { if (marca(e)) e.checked = borr[e.id]; else e.value = borr[e.id]; if (e.id === "e-hora") e.dataset.t = "1"; } });
+  campos().forEach((e) => { if (e.id in borr) { if (marca(e)) e.checked = borr[e.id]; else e.value = borr[e.id]; if (e.id === "e-hora" || e.id === "v-hora") e.dataset.t = "1"; } });
   if ($("#e-pat")) { $("#e-warn").innerHTML = plateCheck($("#e-pat").value); spotMsg(); }
   document.querySelectorAll("#main [data-ph]").forEach((i) => verPend(i.dataset.ph));
 }
@@ -725,7 +836,7 @@ function render() {
   const u = me();
   if (!u) { $("#login").style.display = ""; $("#app").style.display = "none"; $("#inst-login").innerHTML = instHTML(); return; }
   $("#login").style.display = "none"; $("#app").style.display = "block";
-  if (!TABS[u.role].some((t) => t[0] === tab)) tab = TABS[u.role][0][0];
+  if (!tabsDe(u).some((t) => t[0] === tab)) tab = "inicio";
   chrome();
   guardaBorr();
   $("#main").innerHTML = V[tab]();
@@ -755,10 +866,29 @@ function lento(m) {
   return () => a.forEach(clearTimeout);
 }
 async function fn(body) {
+  if (CFG.demo) throw new Error("en la demo no se agregan ni se quitan personas. En la app real sí.");
   const { error } = await sb.functions.invoke("gestionar-usuarios", { body });
   if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch (e) {} throw new Error(m); }
 }
 const fd = (f) => Object.fromEntries(new FormData(f));
+const reglas = (c) => q(sb.from("config").update({ reglas: { ...S.rules, ...c } }).eq("id", 1));
+const guardaFicha = (id, c) => q(sb.from("fichas").upsert({ usuario: id, ...c }));
+// La foto se borra de verdad, no solo de la pantalla.
+const borraFoto = (id) => (ficha(id).foto ? q(sb.storage.from("fotos").remove([ficha(id).foto])) : null);
+// Hora de llegada: la de ahora, salvo que la persona la haya cambiado. Si queda en el futuro, es de ayer.
+function horaDe(s) {
+  const i = $(s); if (!i.dataset.t || !i.value) return { t: now(), k: "" };
+  const [hh, mm] = i.value.split(":"), d = new Date(); d.setHours(+hh, +mm, 0, 0);
+  return { t: +d > now() + 5 * 60e3 ? +d - D : +d, k: i.value };
+}
+// Un RUT queda como 12.345.678-5. Un pasaporte se guarda tal cual.
+const rutPelado = (v) => String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+const rutFmt = (v) => { const p = rutPelado(v); return /^\d{7,8}[0-9K]$/.test(p) ? p.slice(0, -1).replace(/\B(?=(\d{3})+$)/g, ".") + "-" + p.slice(-1) : p; };
+function rutMalo(v) {
+  const p = rutPelado(v); if (!/^\d{7,8}[0-9K]$/.test(p)) return false;
+  const s = [...p.slice(0, -1)].reverse().reduce((a, c, i) => a + c * (2 + (i % 6)), 0), dv = 11 - (s % 11);
+  return p.slice(-1) !== (dv === 11 ? "0" : dv === 10 ? "K" : String(dv));
+}
 
 // Motivo por el que no se pudo entrar. No dice si falló el usuario o la clave, para no ayudar a quien quiera adivinar.
 function porQue(e) {
@@ -791,6 +921,10 @@ async function onSubmit(e) {
   const u = me(); if (!u) return;
   const x = fd(f);
   if (f.classList.contains("rolf")) return act(() => q(sb.from("perfiles").update({ rol: x.role, area: x.role === "personal" ? (x.area || Object.keys(S.areas)[0] || null) : null, empresa: x.role === "externo" ? (x.empresa || "").trim() || null : null, vence: x.role === "externo" ? x.vence || null : null }).eq("id", f.dataset.id)), "Cargo actualizado");
+  if (f.classList.contains("cumf")) {
+    if (!x.d !== !x.m || (x.m && +x.d > new Date(2024, +x.m, 0).getDate())) { toast("Revisa el día y el mes"); return; }
+    return act(() => guardaFicha(f.dataset.id, { cumple: x.d ? x.m + "-" + x.d : null }), x.d ? "Cumpleaños guardado" : "Cumpleaños quitado");
+  }
   if (f.classList.contains("pwdf")) return act(() => fn({ accion: "clave", id: f.dataset.id, clave: x.clave }), "Clave cambiada");
   if (f.classList.contains("ret")) return act(() => q(sb.from("encomiendas").update({ retiro: iso(now()), retira: x.who }).eq("id", f.dataset.id)), "Encomienda entregada");
   switch (f.id) {
@@ -806,10 +940,17 @@ async function onSubmit(e) {
       if (!S.spots.includes(x.spot)) { toast(`El estacionamiento ${x.spot} no existe. Revisa el número.`); return; }
       const ocupa = S.parking.find((v) => !v.out && v.spot === x.spot);
       if (ocupa) { toast(`${x.spot} está ocupado por ${ocupa.plate}. Marca su salida primero.`); return; }
-      let t = now();
-      if (f.querySelector("#e-hora").dataset.t && x.hora) { const [hh, mm] = x.hora.split(":"), d = new Date(); d.setHours(+hh, +mm, 0, 0); t = +d; if (t > now() + 5 * 60e3) t -= D; }
-      return act(() => nuevo("estacionamientos", { patente: plate, lugar: x.spot, depto: x.depto, metodo: x.metodo, entrada: iso(t) }, plate + x.spot + x.depto + (f.querySelector("#e-hora").dataset.t ? x.hora : "")), `Llegada de ${plate} registrada en ${x.spot}`);
+      const h = horaDe("#e-hora");
+      return act(() => nuevo("estacionamientos", { patente: plate, lugar: x.spot, depto: x.depto, metodo: x.metodo, entrada: iso(h.t) }, plate + x.spot + x.depto + h.k), `Llegada de ${plate} registrada en ${x.spot}`);
     }
+    case "f-vis": {
+      const nombre = x.nombre.trim().replace(/\s+/g, " "), depto = x.depto.trim(), rut = rutFmt(x.rut), h = horaDe("#v-hora");
+      if (!nombre || !depto) { toast("Escribe el nombre y el depto"); return; }
+      if ((S.rules.visRut || "opcional") === "si" && !rut) { toast("Falta el RUT o pasaporte"); return; }
+      if (rutMalo(rut) && !confirm(`El RUT ${rut} no calza con su último dígito. Si es un RUT, toca Cancelar y revísalo. Si es un pasaporte, toca Aceptar.`)) return;
+      return act(() => nuevo("visitas", { nombre, depto, rut: rut || null, entrada: iso(h.t) }, nombre + "|" + depto + "|" + rut + "|" + h.k), `Visita de ${nombre} al depto ${depto} registrada`);
+    }
+    case "f-vcfg": return act(() => reglas({ visRut: x.rut in RUTS ? x.rut : "opcional", visDays: Math.min(365, Math.max(1, parseInt(x.dias) || 30)) }), "Cambios guardados");
     case "f-paq": return act(() => nuevo("encomiendas", { depto: x.depto, empresa: x.empresa, ubicacion: x.loc, obs: x.obs }), "Encomienda registrada");
     case "f-nov": return act(async () => { const fotos = await upload("n-foto"); await nuevo("novedades", { tipo: x.type, depto: x.depto, descripcion: x.desc, accion: x.accion, abierta: !!x.open, fotos }); }, "Novedad guardada");
     case "f-rec": return act(() => nuevo("recados", { para: x.para, descripcion: x.desc }), "Recado guardado");
@@ -823,7 +964,7 @@ async function onSubmit(e) {
       Object.keys(S.areas).forEach((a, i) => { const l = (x["a" + i] || "").split("\n").map((s) => s.trim()).filter(Boolean); if (l.length) areas[a] = l; });
       if (x.newArea && x.newArea.trim()) areas[x.newArea.trim()] = areas[x.newArea.trim()] || ["Tarea 1"];
       return act(() => q(sb.from("config").update({
-        reglas: { pkgWarn: num("pkgWarn"), pkgMax: num("pkgMax"), visitHours: num("visitHours"), plateRepeat: Math.max(2, num("plateRepeat")), plateDays: num("plateDays") },
+        reglas: { ...S.rules, pkgWarn: num("pkgWarn"), pkgMax: num("pkgMax"), visitHours: num("visitHours"), plateRepeat: Math.max(2, num("plateRepeat")), plateDays: num("plateDays") },
         estacionamientos: Array.from({ length: Math.min(500, Math.max(1, parseInt(x.spots) || 1)) }, (_, i) => "V" + (i + 1)),
         patentes_residentes: x.resPlates.toUpperCase().split(/\s+/).map((s) => s.replace(/[^A-Z0-9]/g, "")).filter(Boolean),
         areas
@@ -892,10 +1033,20 @@ async function onClick(e) {
     case "spot": { const sel = $("#e-spot"); if (sel) { sel.value = spotNum(b.dataset.s); spotMsg(); $("#e-form-t").scrollIntoView({ behavior: "smooth" }); setTimeout(() => $("#e-pat").focus({ preventScroll: true }), 400); } return; }
     case "verspot": { const c = $("#c-" + id); if (c) { c.scrollIntoView({ behavior: "smooth", block: "center" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1600); } return; }
     case "vout": return act(() => q(sb.from("estacionamientos").update({ salida: iso(now()) }).eq("id", id)), "Salida registrada");
+    case "mod": {
+      const k = b.dataset.k, n = MODS.find((x) => x[0] === k)[1], on = !!b.dataset.v;
+      if (!on && !confirm(`¿Quitar ${n}? Dejará de verse para todos en el condominio. Lo anotado no se borra.`)) return;
+      return act(() => reglas({ mod: { ...S.rules.mod, [k]: on } }), on ? `${n}: agregada` : `${n}: quitada`);
+    }
     case "nclose": return act(() => q(sb.from("novedades").update({ abierta: false }).eq("id", id)), "Novedad cerrada");
     case "rdone": return act(() => q(sb.from("recados").update({ entregado: true }).eq("id", id)), "Recado entregado");
     case "aread": return act(() => unaVez(sb.from("lecturas").insert({ aviso: id })), "Marcado como leído");
-    case "uact": return act(() => fn({ accion: "activar", id, activo: !!b.dataset.v }), b.dataset.v ? "Usuario activado" : "Usuario desactivado");
+    case "uact": {
+      const p = S.users.find((x) => x.id === id), on = !!b.dataset.v, f = (S.fichas || {})[id];
+      if (!on && !confirm(`¿Quitarle el acceso a ${p.name}? No podrá entrar más. Todo lo que anotó se mantiene con su nombre.${f ? " Su foto y su cumpleaños se borran." : ""}`)) return;
+      return act(async () => { await fn({ accion: "activar", id, activo: on }); if (!on && f) { await borraFoto(id); await q(sb.from("fichas").delete().eq("usuario", id)); } }, on ? `${p.name} puede entrar de nuevo` : `${p.name} ya no puede entrar`);
+    }
+    case "foq": return act(async () => { await borraFoto(id); await guardaFicha(id, { foto: null }); }, "Foto quitada");
     case "papr": case "prech": {
       const p = S.permisos.find((p) => p.id === id); if (!p) return;
       const ok = a === "papr", c = ($("#pc-" + id) || {}).value || "", estado = ok ? "aprobado" : "rechazado";
@@ -917,7 +1068,7 @@ function spotMsg() {
 function onInput(e) {
   const t = e.target;
   suggest(t);
-  if (t.id === "e-hora") t.dataset.t = "1";
+  if (t.id === "e-hora" || t.id === "v-hora") t.dataset.t = "1";
   if (t.id === "e-spot") spotMsg();
   if (t.id === "rd-spot") rondaHint();
   if (t.id === "rd-pat") t.value = t.value.toUpperCase();
@@ -927,6 +1078,11 @@ function onInput(e) {
     document.querySelectorAll(".spots .spot[data-k]").forEach((c) => { const ok = !k || c.dataset.k.replace(/[^A-Z0-9 ]/g, "").split(" ").some((w) => w.startsWith(k) || (k.startsWith("V") && w === k)); c.hidden = !ok; if (ok) vis++; });
     $("#e-nada").hidden = !!vis || !k;
   }
+  if (t.id === "v-buscar") {
+    const k = t.value.trim().toLowerCase(); let vis = 0;
+    document.querySelectorAll(".vdia").forEach((d) => { let n = 0; d.querySelectorAll(".vz").forEach((c) => { const ok = !k || c.dataset.k.includes(k); c.hidden = !ok; if (ok) n++; }); d.hidden = !n; vis += n; });
+    $("#v-nada").hidden = !!vis;
+  }
   if (t.id === "e-pat") { t.value = t.value.toUpperCase(); $("#e-warn").innerHTML = plateCheck(t.value); }
   if (t.id === "i-date" && t.value) { idate = t.value; render(); }
 }
@@ -934,6 +1090,15 @@ async function onChange(e) {
   const t = e.target;
   if (t.id === "l-ver") { $("#l-pass").type = t.checked ? "text" : "password"; return; }
   if (t.name === "role" && t.form) { t.form.querySelectorAll("[data-solo]").forEach((el) => { const off = el.dataset.solo !== t.value; el.hidden = off; el.querySelectorAll("input, select").forEach((c) => { c.disabled = off; }); if (el.matches("input, select")) el.disabled = off; }); return; }
+  if (t.dataset.fo) {
+    const id = t.dataset.fo, f = t.files && t.files[0]; if (!f) return;
+    const im = await cuadra(f); t.value = "";
+    if (!im) { toast("No se pudo abrir esa foto. Prueba con otra."); return; }
+    return act(async () => {
+      const path = `${id}/perfil/${crypto.randomUUID()}.jpg`; await q(sb.storage.from("fotos").upload(path, im, { contentType: "image/jpeg" }));
+      await borraFoto(id); await guardaFicha(id, { foto: path });
+    }, "Foto guardada");
+  }
   const k = t.dataset.ph; if (!k || !t.files) return;
   pend[k] = pend[k] || [];
   for (const f of t.files) { const s = await compress(f); if (s) pend[k].push(s); }

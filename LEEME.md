@@ -17,6 +17,7 @@ App móvil instalable (PWA) para reemplazar el libro de novedades del condominio
 | `manifest.webmanifest`, `sw.js`, `icons/` | Permiten instalarla como app en el celular |
 | `vendor/supabase.js` | Librería para conectarse a Supabase |
 | `supabase/01-esquema.sql` | Crea las tablas y las reglas de seguridad |
+| `supabase/actualizacion-6.sql`, `7` y `8` | Agregan lo que vino después. Se corren en orden, una vez cada uno |
 | `supabase/02-primer-administrador.sql` | Te convierte en administrador |
 | `supabase/functions/gestionar-usuarios/index.ts` | Permite crear usuarios desde la app |
 
@@ -124,6 +125,27 @@ Cambia el archivo en GitHub (*Add file › Upload files* para reemplazarlo). Los
 | "Tu usuario no tiene perfil" | No se ejecutó el Paso 4.2. |
 | No se pueden crear usuarios | Revisa que la función se llame exactamente `gestionar-usuarios`. Si da error de autorización, entra a la función y desactiva **Verify JWT** (la función ya revisa por su cuenta que seas administrador). |
 | Proyecto pausado | En el plan gratis, Supabase pausa los proyectos tras una semana sin uso. Si la usan a diario no pasa. Si pasa, entra a Supabase y toca **Restore**. |
+
+## Funciones que se agregan o quitan
+
+El administrador entra a **Funciones** y elige qué usa su condominio: autos de visita, visitas a pie, encomiendas, recados, permisos, reportes del personal, fotos del equipo y cumpleaños. Al quitar una, deja de verse para todos, pero lo anotado se guarda. Turno, novedades, alertas, avisos e informe diario están siempre.
+
+Las visitas a pie, las fotos y los cumpleaños parten quitados, porque guardan datos personales. Necesitan `supabase/actualizacion-8.sql`.
+
+- **Visitas a pie:** nombre, depto y hora. El RUT puede ser opcional, obligatorio o no pedirse. Se borran solas a los 30 días, o en el plazo que se elija.
+- **Fotos y cumpleaños:** cada persona pone los suyos en **Equipo**, si quiere. Del cumpleaños se guarda el día y el mes, sin el año.
+
+## Quién puede hacer qué
+
+| Cargo | Agrega o quita personas | Cambia reglas y funciones | Ve informes y visitas | Anota en el libro |
+|---|---|---|---|---|
+| Administrador | Sí | Sí | Sí | Sí |
+| Jefatura (comité, mayordomo) | No | No | Sí | No |
+| Conserje y guardia | No | No | Visitas de los últimos 3 días | Sí |
+| Personal de áreas | No | No | No | Solo su reporte |
+| Personal externo | No | No | No | Solo su trabajo |
+
+Cuando alguien se va, el administrador toca **Quitar acceso**: no puede entrar más, pero lo que anotó se mantiene con su nombre. Su foto y su cumpleaños se borran.
 
 ## Pantalla de Ayuda
 
