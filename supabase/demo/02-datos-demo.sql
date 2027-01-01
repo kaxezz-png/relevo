@@ -3,7 +3,7 @@
 -- Al ejecutarlo recarga los datos al momento y deja programada una recarga diaria
 -- a las 6:15 de Chile (5:15 en invierno, porque el reloj de la tarea usa hora UTC).
 -- Se detiene si hay usuarios que no son de la demo. Se puede ejecutar las veces que sea necesario.
--- Necesita actualizacion-8.sql, actualizacion-9.sql y actualizacion-10.sql (visitas, equipo, tareas, llaves y encargos).
+-- Necesita actualizacion-8.sql, actualizacion-9.sql, actualizacion-10.sql y actualizacion-11.sql (visitas, equipo, tareas, llaves, encargos y trabajos del día).
 -- Para desactivar la recarga diaria: select cron.unschedule('recarga-demo');
 
 create extension if not exists pg_cron with schema pg_catalog;
@@ -47,6 +47,7 @@ begin
   delete from public.encomiendas where true;
   delete from public.visitas where true;
   delete from public.tareas where true;
+  delete from public.tareas_hist where true;
 
   -- Libro de turno: 3 cambios al día (06:00, 14:00, 22:00)
   k := 0;
@@ -157,14 +158,24 @@ begin
       lateral (select jsonb_agg(jsonb_build_object('t', 'e', 'id', c.id, 'n', c.que || ' (depto. ' || c.depto || ')', 'e', 1, 'h', 1)) l
         from public.encargos c where c.ts < t.ts and (c.entrega is null or c.entrega > t.ts)) e;
 
-  -- Tareas: pendientes, una realizada y una no realizada. Las fotos son dibujos ficticios de la carpeta demo/fotos.
-  insert into public.tareas (ts, de, para, que, vence, estado, nota, hecha_por, hecha_ts, pide_foto, fotos_antes, fotos) values
-    ((hoy - 1 + time '10:20') at time zone tz, may, 'conserjeria', 'Revisar que el portón cierre bien en cada turno.', hoy + 2, 'pendiente', null, null, null, false, '{}'::text[], '{}'::text[]),
-    ((hoy - 1 + time '10:25') at time zone tz, may, g[1]::text, 'Cambiar la pila del control del portón.', hoy, 'pendiente', null, null, null, false, '{}', '{}'),
-    ((hoy - 1 + time '10:30') at time zone tz, may, a[1]::text, 'Limpiar los vidrios del hall antes de la reunión del comité.', hoy + 3, 'pendiente', null, null, null, true, '{}', '{}'),
-    ((hoy - 2 + time '12:00') at time zone tz, com, may::text, 'Solicitar dos cotizaciones para pintar la reja.', hoy + 6, 'pendiente', null, null, null, false, '{}', '{}'),
-    ((hoy - 3 + time '09:00') at time zone tz, may, j[1]::text, 'Cortar el pasto del acceso norte.', hoy - 1, 'hecha', null, j[1], (hoy - 1 + time '15:10') at time zone tz, true, array['demo/pasto-antes.webp'], array['demo/pasto-despues.webp']),
-    ((hoy - 3 + time '09:05') at time zone tz, may, a[3]::text, 'Lavar los contenedores de basura.', hoy - 1, 'no', 'No había agua por el corte.', a[3], (hoy - 1 + time '15:45') at time zone tz, false, '{}', '{}');
+  -- Tareas y trabajos: pendientes, realizados y uno no realizado. Las fotos son dibujos ficticios de la carpeta demo/fotos.
+  -- El historial lo escribe la base de datos al insertar cada tarea.
+  insert into public.tareas (ts, de, para, que, vence, estado, nota, inicio, inicio_por, hecha_por, hecha_ts, pide_foto, fotos_antes, fotos) values
+    ((hoy - 1 + time '10:20') at time zone tz, may, 'conserjeria', 'Revisar que el portón cierre bien en cada turno.', hoy + 2, 'pendiente', null, null, null, null, null, false, '{}'::text[], '{}'::text[]),
+    ((hoy - 1 + time '10:25') at time zone tz, may, g[1]::text, 'Cambiar la pila del control del portón.', hoy, 'pendiente', null, null, null, null, null, false, '{}', '{}'),
+    ((hoy - 1 + time '10:30') at time zone tz, may, a[1]::text, 'Limpiar los vidrios del hall antes de la reunión del comité.', hoy + 3, 'pendiente', null, null, null, null, null, true, '{}', '{}'),
+    ((hoy - 2 + time '12:00') at time zone tz, com, may::text, 'Solicitar dos cotizaciones para pintar la reja.', hoy + 6, 'pendiente', null, null, null, null, null, false, '{}', '{}'),
+    ((hoy - 1 + time '15:30') at time zone tz, j[1], j[2]::text, 'Podar los setos del acceso sur.', hoy + 1, 'pendiente', null, null, null, null, null, true, '{}', '{}'),
+    ((hoy - 3 + time '09:00') at time zone tz, may, j[1]::text, 'Cortar el pasto del acceso norte.', hoy - 1, 'hecha', null, (hoy - 1 + time '08:40') at time zone tz, j[1], j[1], (hoy - 1 + time '10:30') at time zone tz, true, array['demo/pasto-antes.webp'], array['demo/pasto-despues.webp']),
+    ((hoy - 1 + time '10:50') at time zone tz, j[1], j[1]::text, 'Desmalezar los jardines de la entrada.', null, 'hecha', null, (hoy - 1 + time '10:50') at time zone tz, j[1], j[1], (hoy - 1 + time '12:40') at time zone tz, false, array['demo/maleza-antes.webp'], array['demo/maleza-despues.webp']),
+    ((hoy - 2 + time '16:10') at time zone tz, j[1], j[2]::text, 'Picar la tierra de las jardineras.', hoy - 1, 'hecha', null, (hoy - 1 + time '13:50') at time zone tz, j[2], j[2], (hoy - 1 + time '15:20') at time zone tz, true, array['demo/tierra-antes.webp'], array['demo/tierra-despues.webp']),
+    ((hoy - 3 + time '09:05') at time zone tz, may, a[3]::text, 'Lavar los contenedores de basura.', hoy - 1, 'no', 'No había agua por el corte.', null, null, a[3], (hoy - 1 + time '15:45') at time zone tz, false, '{}', '{}'),
+    ((hoy - 17 + time '09:00') at time zone tz, may, j[1]::text, 'Cortar el pasto del acceso norte.', hoy - 15, 'hecha', null, null, null, j[1], (hoy - 15 + time '11:20') at time zone tz, true, '{}', array['demo/pasto-despues.webp']),
+    ((hoy - 18 + time '09:05') at time zone tz, may, a[3]::text, 'Lavar los contenedores de basura.', hoy - 16, 'hecha', null, null, null, a[3], (hoy - 16 + time '12:15') at time zone tz, false, '{}', '{}');
+
+  -- Jardinería tiene una persona a cargo: asigna trabajos a su equipo y envía el reporte final.
+  update public.perfiles set encargado = (usuario = 'jardin1') where rol::text <> 'admin';
+
   -- Fecha de ingreso ficticia, para mostrar el tiempo en el condominio en Mi perfil.
   update public.perfiles p set ingreso = date '2020-03-16' + 131 * x.n::int
     from (select id, row_number() over (order by usuario) n from public.perfiles where rol::text <> 'admin') x where x.id = p.id;
@@ -180,17 +191,23 @@ begin
       insert into public.reportes (ts, area, tareas, extra, obs, por, fotos_antes, fotos) values (
         (hoy - d + time '16:00' + k * interval '6 minutes') at time zone tz, 'Aseo',
         jsonb_build_array(jsonb_build_array('Hall y ascensores', 1), jsonb_build_array('Escaleras', 1),
-          jsonb_build_array('Sala de basura', case when k = 3 then 0 else 1 end), jsonb_build_array('Quincho', case when k % 2 = 0 then 1 else 0 end)),
+          case when k = 3 then jsonb_build_array('Sala de basura', 0, 'Faltaron materiales') else jsonb_build_array('Sala de basura', 1) end,
+          case when k % 2 = 0 or (k = 1 and d = 1) then jsonb_build_array('Quincho', 1) else jsonb_build_array('Quincho', 0, 'No correspondía hoy') end),
         case when k = 2 then 'Limpieza de vidrios de la entrada.' end,
         case when k = 3 then 'Falta cloro para la sala de basura.' end, a[k],
         case when k = 1 and d = 1 then array['demo/basura-antes.webp'] else '{}' end, case when k = 1 and d = 1 then array['demo/basura-despues.webp'] else '{}' end);
     end loop;
     for k in 1..2 loop
-      insert into public.reportes (ts, area, tareas, extra, obs, por) values (
+      -- Ayer, el encargado de jardinería entregó los tres trabajos de su equipo con sus fotos.
+      insert into public.reportes (ts, area, tareas, extra, obs, por, trabajos) values (
         (hoy - d + time '15:30' + k * interval '10 minutes') at time zone tz, 'Jardinería',
-        jsonb_build_array(jsonb_build_array('Riego', 1), jsonb_build_array('Corte de pasto', k - 1),
-          jsonb_build_array('Poda', 2 - k), jsonb_build_array('Recolección de hojas', 1)),
-        null, case when k = 1 and d = 1 then 'Un aspersor del jardín norte pierde agua.' end, j[k]);
+        jsonb_build_array(jsonb_build_array('Riego', 1),
+          case when k = 2 then jsonb_build_array('Corte de pasto', 1) else jsonb_build_array('Corte de pasto', 0, 'No correspondía hoy') end,
+          case when k = 1 then jsonb_build_array('Poda', 1) else jsonb_build_array('Poda', 0, 'Faltó tiempo') end, jsonb_build_array('Recolección de hojas', 1)),
+        null, case when k = 1 and d = 1 then 'Un aspersor del jardín norte pierde agua.' end, j[k],
+        case when k = 1 and d = 1 then (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', x.id, 'que', x.que, 'est', x.estado, 'ini', x.inicio, 'fin', x.hecha_ts,
+            'por', case when x.hecha_por <> j[1] then x.hecha_por end, 'antes', x.fotos_antes, 'fotos', x.fotos)) order by x.hecha_ts)
+          from public.tareas x where x.hecha_por = any(j) and x.hecha_ts >= (hoy - 1)::timestamp at time zone tz) else '[]' end);
     end loop;
   end loop;
 
