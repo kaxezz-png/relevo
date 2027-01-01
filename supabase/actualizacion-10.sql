@@ -108,6 +108,25 @@ create policy tar_responder on public.tareas for update to authenticated
     and ((estado = 'pendiente' and hecha_por is null) or (estado <> 'pendiente' and hecha_por = auth.uid()))
     and (estado <> 'hecha' or not pide_foto or cardinality(fotos) > 0));
 
+-- Cada foto la ven quien la subió, la jefatura y las personas que tienen acceso al registro donde aparece.
+create index if not exists i_nov_fotos on public.novedades using gin (fotos);
+create index if not exists i_tar_fotos on public.tareas using gin (fotos);
+create index if not exists i_tar_fotos_antes on public.tareas using gin (fotos_antes);
+create or replace function public.foto_visible(n text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.es_jefe()
+    or (public.es_conserjeria() and exists (select 1 from public.novedades where fotos @> array[n]))
+    or (public.activo() and exists (select 1 from public.tareas where (fotos @> array[n] or fotos_antes @> array[n]) and public.tarea_mia(para)))
+$$;
+revoke execute on function public.foto_visible(text) from public, anon;
+grant execute on function public.foto_visible(text) to authenticated;
+drop policy if exists fotos_ver on storage.objects;
+create policy fotos_ver on storage.objects for select to authenticated
+  using (bucket_id = 'fotos' and public.activo()
+    and ((storage.foldername(name))[1] = auth.uid()::text
+      or (coalesce((storage.foldername(name))[2], '') = 'perfil' and public.mi_rol()::text <> 'externo')
+      or public.foto_visible(name)));
+
 -- G) Son datos personales: los préstamos cerrados se borran al año y los encargos entregados, a los 90 días.
 create extension if not exists pg_cron with schema pg_catalog;
 select cron.schedule('limpiar-llaves-encargos', '45 9 * * *', $$
